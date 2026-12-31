@@ -228,7 +228,7 @@ pub extern "C" fn isr_dispatch(regs: *mut u64) {
             if cs & 3 == 3 {
                 serial_write("user fault -> thread killed, kernel alive\r\n");
                 core::arch::asm!("sti");
-                loop { core::arch::asm!("hlt") }
+                crate::sched::kill_current();
             }
             serial_write("Zikriyon Kernel PANIC\r\n");
             crate::fb_panic();

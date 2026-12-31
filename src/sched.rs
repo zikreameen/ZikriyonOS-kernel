@@ -85,6 +85,10 @@ pub unsafe fn schedule() {
     let mut i = 1usize;
     while i <= n {
         let cand = (CURRENT + i) % n;
+        if THREADS[cand].state == 2 {
+            i += 1;
+            continue; // dead thread
+        }
         if THREADS[cand].wake > crate::idt::ticks() {
             i += 1;
             continue; // sleeping
@@ -120,6 +124,31 @@ pub unsafe fn on_tick(ticks: u64) {
     if ticks % 10 == 0 {
         schedule();
     }
+}
+
+/// Current thread ko dead mark karke scheduler ko doosra thread do (user fault ke baad).
+pub unsafe fn kill_current() {
+    THREADS[CURRENT].state = 2;
+    let n = NUM;
+    let mut next = usize::MAX;
+    let mut i = 1usize;
+    while i <= n {
+        let c = (CURRENT + i) % n;
+        if THREADS[c].state != 2 {
+            next = c;
+            break;
+        }
+        i += 1;
+    }
+    if next == usize::MAX {
+        // koi zinda thread nahi — idle
+        loop { core::arch::asm!("sti; hlt") }
+    }
+    let prev = CURRENT;
+    THREADS[next].state = 1;
+    CURRENT = next;
+    ctx_switch(core::ptr::addr_of_mut!(THREADS[prev].rsp), THREADS[next].rsp);
+    loop { core::arch::asm!("hlt") }
 }
 
 /// Current thread ko `n` ticks ke liye sulao.
