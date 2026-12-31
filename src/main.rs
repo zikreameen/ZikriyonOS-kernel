@@ -330,6 +330,9 @@ pub extern "C" fn kmain() -> ! {
         serial_hex(idt::ticks());
         serial_write("\r\n");
         // ---- K4: threads ----
+        serial_write("K7: syscalls 1..=17, threads=");
+        serial_hex(sched::thread_count());
+        serial_write("\r\n");
         serial_write("K4: spawning threads\r\n");
         let a = sched::spawn(thread_a as u64, 1);
         let b = sched::spawn(thread_b as u64, 2);
