@@ -271,7 +271,7 @@ pub extern "C" fn kmain() -> ! {
     unsafe { enable_sse() }   // SSE pehle: rustc ka vectorized loop (fb::clear) warna #UD deta hai
     unsafe { fb::clear() }
     serial_write("\r\n");
-    serial_write("Zikriyon Kernel 0.2.0 - ZIKOS\r\n");
+    serial_write("Zikriyon Kernel 0.3.0 - ZIKOS\r\n");
     serial_write("boot: BIOS | long mode | identity paging 1 GiB\r\n");
 
     unsafe {
@@ -526,7 +526,7 @@ unsafe fn fb_gfx_test() {
     serial_write(" pdi=");
     serial_hex(pdi as u64);
     serial_write("\r\n");
-    fb_text_fb(24, 24, "Zikriyon Kernel 0.2.0 - ZIKOS", 0x00FFFFFF, 0x00C06700);
+    fb_text_fb(24, 24, "Zikriyon Kernel 0.3.0 - ZIKOS", 0x00FFFFFF, 0x00C06700);
     fb_text_fb(24, 60, "VBE 1024x768x32 framebuffer OK", 0x00181818, 0x00F8E8DC);
     FB_ON = true;
     // 1024x768x32: top band cobalt, rest sky blue

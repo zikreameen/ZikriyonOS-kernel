@@ -1,6 +1,6 @@
 # Zikriyon Kernel — deep technical documentation
 
-Version: 0.2.0 (K7) · target x86_64 · BIOS boot (UEFI pending) · Rust `no_std`, no libc, no Linux code.
+Version: 0.3.0 (K7) · target x86_64 · BIOS boot (UEFI pending) · Rust `no_std`, no libc, no Linux code.
 
 ---
 

@@ -2,7 +2,7 @@
 
 ZikriyonOS ka apna kernel — **100% scratch**, koi Linux code nahi. Rust `no_std`.
 
-## Status: K7 — hardening + framebuffer
+## Status: K7 (kernel 0.3.0) — hardening + framebuffer
 
 - CR0.WP = 1 (supervisor writes to read-only pages blocked)
 - syscall user-pointer validation (0x400000..0x80000000, len <= 64 KiB, overflow-safe)
