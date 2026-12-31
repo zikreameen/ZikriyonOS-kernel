@@ -2,7 +2,14 @@
 
 ZikriyonOS ka apna kernel — **100% scratch**, koi Linux code nahi. Rust `no_std`.
 
-## Status: K7 — fd table: sys_open + sys_read(fd)
+## Status: K7 — zik-sh shell in userland
+
+- `user/ziksh.rs` -> `build/ziksh.elf` (ZIKSH.ELF in FAT32) — prompt, line editing (backspace),
+  commands: `echo <text>`, `help`, `clear`
+- `kbd::pop()` ring buffer (IRQ1 -> KBUF), syscall 6 = `sys_kbd_read()`, 7 = `sys_brk(inc)`
+- test: `tools/test_sh.py` (sendkey help + ret) -> `zik-sh: echo <text>, help, clear`
+
+### fd table: sys_open + sys_read(fd)
 
 - syscall 4 = `sys_open(name) -> fd` (file ka pura content kernel buffer me, fd table 8 slots)
 - syscall 5 = `sys_read(fd, buf, len) -> bytes` (fd ke offset se copy, offset advance)

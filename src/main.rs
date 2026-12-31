@@ -361,8 +361,8 @@ pub extern "C" fn kmain() -> ! {
                     serial_write("\r\n");
                     let n = fat32::list_root(&f, sec);
                     let eb = kmalloc(16384, 16) as *mut u8;
-                    let esz = fat32::read_file_chain(&f, sec, "HELLO.ELF", eb, 16384);
-                    serial_write("K7: HELLO.ELF size=");
+                    let esz = fat32::read_file_chain(&f, sec, "ZIKSH.ELF", eb, 16384);
+                    serial_write("K7: ZIKSH.ELF size=");
                     serial_hex(esz as u64);
                     let ep = elfload::load(eb, esz as usize);
                     serial_write(" entry=");

@@ -87,3 +87,19 @@ if ef:
 if len(img) % SEC: img += b'\x00' * (SEC - len(img) % SEC)
 open('build/fat32.img', 'wb').write(img)
 print('fat32.img written:', len(img), 'bytes, data_start sector', DATA_START)
+
+try:
+    sh = open('build/ziksh.elf', 'rb').read()
+except FileNotFoundError:
+    sh = b''
+if sh:
+    start = 48
+    ncl = (len(sh) + SEC - 1) // SEC
+    img[root+128:root+160] = dirent('ZIKSH', 'ELF', start, len(sh))
+    for f in range(NUM_FATS):
+        off = (RESERVED + f * FAT_SIZE) * SEC
+        for i in range(ncl):
+            fat_set(off, start + i, 0x0FFFFFFF if i == ncl - 1 else start + i + 1)
+    for i in range(ncl):
+        img[cluster_off(start + i):cluster_off(start + i) + SEC] = sh[i*SEC:(i+1)*SEC].ljust(SEC, b'\x00')
+open('build/fat32.img', 'wb').write(img)

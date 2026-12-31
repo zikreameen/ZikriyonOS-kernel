@@ -139,6 +139,8 @@ pub unsafe fn enter_user() -> ! {
     );
 }
 
+static mut USER_BRK: u64 = 0x600000;
+
 #[repr(C)]
 struct Fd {
     used: bool,
@@ -200,6 +202,17 @@ pub extern "C" fn syscall_dispatch(regs: *mut u64) {
                 crate::serial_putc(*p.add(i));
                 i += 1;
             }
+        } else if rax == 6 {
+            // sys_kbd_read() -> next char (0 = none)
+            *regs.add(14) = crate::kbd::pop() as u64;
+            return;
+        } else if rax == 7 {
+            // sys_brk(inc) -> new heap pointer (user heap 0x600000+)
+            let inc = *regs.add(9);
+            let old = USER_BRK;
+            USER_BRK += inc;
+            *regs.add(14) = old;
+            return;
         } else if rax == 4 {
             // sys_open(name_ptr, name_len) -> fd
             let np = *regs.add(9) as *const u8;

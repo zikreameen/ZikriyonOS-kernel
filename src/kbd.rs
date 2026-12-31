@@ -2,6 +2,18 @@
 use crate::{serial_putc, serial_write};
 
 static mut SHIFT: bool = false;
+static mut KBUF: [u8; 64] = [0; 64];
+static mut KHEAD: usize = 0;
+static mut KTAIL: usize = 0;
+
+pub unsafe fn pop() -> u8 {
+    if KHEAD == KTAIL {
+        return 0;
+    }
+    let c = KBUF[KHEAD];
+    KHEAD = (KHEAD + 1) % 64;
+    c
+}
 
 const MAP: [u8; 0x3A] = *b"\0\x1b1234567890-=\x08\tqwertyuiop[]\n\0asdfghjkl;'`\0\\zxcvbnm,./\0*\0 ";
 
@@ -31,6 +43,11 @@ pub unsafe fn on_irq() {
             serial_write("\r\n");
         } else {
             serial_putc(c);
+        }
+        let next = (KTAIL + 1) % 64;
+        if next != KHEAD {
+            KBUF[KTAIL] = c;
+            KTAIL = next;
         }
     }
 }
