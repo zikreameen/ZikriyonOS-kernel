@@ -2,7 +2,7 @@
 
 ZikriyonOS ka apna kernel — **100% scratch**, koi Linux code nahi. Rust `no_std`.
 
-## Status: K1 (in progress)
+## Status: K1 DONE — boot -> long mode -> serial banner
 
 - `boot/bios/stage1.S` — MBR boot sector (512 B): stage2 disk se load karta hai
 - `boot/bios/stage2.S` — real mode -> protected mode -> long mode, 1 GiB identity paging
@@ -25,10 +25,18 @@ bash tools/build.sh
 qemu-system-x86_64 -drive file=build/zikriyon.img,format=raw,if=ide -m 128M -nographic -no-reboot
 ```
 
-## Known issue (K1)
+## K1 verify
 
-Boot abhi "Booting from Hard Disk.." pe hang hota hai — serial pe banner nahi aata.
-Debug next: stage1 DAP read (int 13h AH=42h) result, stage2 16->64 bit transition.
+```
+qemu-system-x86_64 -drive file=build/zikriyon.img,format=raw,if=ide -m 128M -nographic -no-reboot
+-> Zikriyon Kernel 0.1.0 - ZIKOS
+   boot: BIOS | long mode | identity paging 1 GiB
+   K1: boot ok
+```
+
+Fixes jo K1 me lage: stage2 ka far jump (0x66 EA + 32-bit offset), boot drive DL ko
+variable me save (DX debug se clobber hota tha), page-table zeroing range
+(0x3000 dwords se stage2 wipe ho raha tha -> 0xC00 dwords).
 
 ## Roadmap
 

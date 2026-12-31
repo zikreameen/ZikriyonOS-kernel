@@ -18,6 +18,9 @@ _start:
     jc fail
     ljmp 0, 0x7E00
 fail:
+    mov dx, 0x3F8
+    mov al, '1'
+    out dx, al
     mov si, offset msg
 1:  lodsb
     test al, al

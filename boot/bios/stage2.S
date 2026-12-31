@@ -4,6 +4,10 @@
 .global _start
 _start:
     cli
+    mov [bdrive], dl        # boot drive bachao (DX debug ke liye use hoga)
+    mov dx, 0x3F8
+    mov al, 'S'
+    out dx, al
     # A20 on (fast A20)
     in al, 0x92
     or al, 2
@@ -11,9 +15,12 @@ _start:
     # load kernel from disk: LBA 65, 128 sectors (64 KB) -> 0x8000:0x0000
     mov si, offset kdap
     mov ah, 0x42
-    mov dl, [0x7C00]        # boot drive saved by stage1
+    mov dl, [bdrive]
     int 0x13
     jc fail
+    mov dx, 0x3F8
+    mov al, 'A'
+    out dx, al
     # enable PAE
     mov eax, 0x80000001
     cpuid
@@ -24,7 +31,7 @@ _start:
     mov cr4, eax
     # page tables: PML4=0x1000, PDPT=0x2000, PD=0x3000 (1 GB identity, 2 MB pages)
     mov edi, 0x1000
-    mov ecx, 0x3000
+    mov ecx, 0xC00          # 0x3000 bytes = 0xC00 dwords (0x1000..0x4000) — stage2 ko wipe na kare
     xor eax, eax
     rep stosd
     mov dword ptr [0x1000], 0x2003
@@ -49,15 +56,21 @@ _start:
     or eax, 0x80000001
     mov cr0, eax
     lgdt [gdt_desc]
-    .byte 0xEA
+    .byte 0x66, 0xEA      # operand-size prefix: 32-bit far offset in 16-bit mode
     .long pm64
     .word 0x08
 fail:
+    mov dx, 0x3F8
+    mov al, '2'
+    out dx, al
     hlt
     jmp fail
 
 .code64
 pm64:
+    mov dx, 0x3F8
+    mov al, 'L'
+    out dx, al
     mov ax, 0x10
     mov ds, ax
     mov es, ax
@@ -68,9 +81,13 @@ pm64:
     mov edi, 0x100000
     mov ecx, 8192
     rep movsd
+    mov dx, 0x3F8
+    mov al, 'K'
+    out dx, al
     mov rax, 0x100000
     jmp rax
 
+bdrive: .byte 0
 .align 4
 kdap:
     .byte 16, 0
