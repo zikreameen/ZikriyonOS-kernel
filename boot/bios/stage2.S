@@ -23,14 +23,21 @@ _start:
     out dx, al
     # VBE: mode 0x118 (1024x768x32), mode info -> 0x5200, framebuffer addr -> 0x4FF8
     mov dword ptr [0x4FF8], 0
+    xor ax, ax
+    mov es, ax
+    mov di, 0x5200
     mov ax, 0x4F01
     mov cx, 0x118
-    mov di, 0x5200
-    mov es, word ptr 0x0000
     int 0x10
+    mov word ptr [0x4FF0], ax       # 4F01 result
     mov ax, 0x4F02
     mov bx, 0x4118
     int 0x10
+    mov word ptr [0x4FF2], ax       # 4F02 result
+    mov ax, word ptr [0x5212]       # XResolution
+    mov word ptr [0x4FF4], ax
+    mov ax, word ptr [0x5214]       # YResolution
+    mov word ptr [0x4FF6], ax
     mov eax, dword ptr [0x5228]     # PhysBasePtr
     mov dword ptr [0x4FF8], eax
 

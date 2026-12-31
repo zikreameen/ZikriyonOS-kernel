@@ -395,12 +395,47 @@ pub extern "C" fn kmain() -> ! {
 }
 
 unsafe fn fb_gfx_test() {
+    let r1 = *(0x4FF0 as *const u16) as u64;
+    let r2 = *(0x4FF2 as *const u16) as u64;
+    let xr = *(0x4FF4 as *const u16) as u64;
+    let yr = *(0x4FF6 as *const u16) as u64;
+    serial_write("vbe: 4f01=");
+    serial_hex(r1);
+    serial_write(" 4f02=");
+    serial_hex(r2);
+    serial_write(" res=");
+    serial_hex(xr);
+    serial_write("x");
+    serial_hex(yr);
+    serial_write("\r\n");
     let addr = *(0x4FF8 as *const u32) as u64;
+    serial_write("vbe: fb addr=");
+    serial_hex(addr);
+    serial_write("\r\n");
+    if addr == 0 {
+        return;
+    }
+    // framebuffer ko page tables me map karo (PDPT[3] -> naya PD, 2 MiB pages)
+    let pd = alloc_page();
+    let pml4 = 0x1000 as *mut u64;
+    let pdpt = 0x2000 as *mut u64;
+    let pml4i = (addr >> 39) & 0x1FF;
+    let pdpti = (addr >> 30) & 0x1FF;
+    *pdpt.add(pdpti as usize) = pd | 0x3;
+    let _ = pml4;
+    let _ = pml4i;
+    let pdi = ((addr >> 21) & 0x1FF) as usize;
+    let mut k = 0usize;
+    while k < 4 {
+        *((pd + k as u64 * 8) as *mut u64).add(pdi + k) = (addr & !0x1FFFFF) + (k as u64) * 0x200000 | 0x83;
+        k += 1;
+    }
     if addr == 0 {
         return;
     }
     // 1024x768x32: top band cobalt, rest sky blue
     let p = addr as *mut u32;
+    let _ = &p;
     let mut y = 0u32;
     while y < 768 {
         let mut x = 0u32;

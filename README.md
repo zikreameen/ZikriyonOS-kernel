@@ -2,7 +2,15 @@
 
 ZikriyonOS ka apna kernel — **100% scratch**, koi Linux code nahi. Rust `no_std`.
 
-## Status: K7 — zik-sh shell in userland
+## Status: K7 — VBE graphics (WIP)
+
+- stage2: VBE 4F01/4F02 -> 4F success, res 1024x768, **fb addr 0xFD000000** (0x4FF8)
+- kernel: framebuffer PDPT[3] -> naya PD, 2 MiB pages (0x83) map kiye, gradient draw kiya
+  (koi #PF nahi)
+- **Open**: screendump abhi 640x480/black dikha raha hai -> draw visible surface pe nahi
+  pahunch raha (next: VBE mode ko LFB + QEMU display ke saath verify karna)
+
+### zik-sh shell in userland
 
 - `user/ziksh.rs` -> `build/ziksh.elf` (ZIKSH.ELF in FAT32) — prompt, line editing (backspace),
   commands: `echo <text>`, `help`, `clear`
