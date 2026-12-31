@@ -200,6 +200,12 @@ unsafe fn enable_sse() {
     core::arch::asm!("mov {}, cr4", out(reg) cr4);
     cr4 |= (1u64 << 9) | (1u64 << 10); // OSFXSR | OSXMMEXCPT
     core::arch::asm!("mov cr4, {}", in(reg) cr4);
+    // EFER.NXE = 1: NX bit enable (non-executable pages)
+    let mut lo: u32;
+    let mut hi: u32;
+    core::arch::asm!("rdmsr", in("ecx") 0xC0000080u32, out("eax") lo, out("edx") hi);
+    lo |= 1 << 11;
+    core::arch::asm!("wrmsr", in("ecx") 0xC0000080u32, in("eax") lo, in("edx") hi);
     // CR0.WP = 1: supervisor bhi read-only pages me write nahi kar sakta
     let mut c0: u64;
     core::arch::asm!("mov {}, cr0", out(reg) c0);
@@ -436,7 +442,7 @@ unsafe fn fb_gfx_test() {
     let pdi = ((addr >> 21) & 0x1FF) as usize;
     let mut k = 0usize;
     while k < 4 {
-        *((pd as *mut u64).add(pdi + k)) = (addr & !0x1FFFFF) + (k as u64) * 0x200000 | 0x9B;
+        *((pd as *mut u64).add(pdi + k)) = (addr & !0x1FFFFF) + (k as u64) * 0x200000 | 0x9B | (1u64 << 63); // NX: framebuffer non-executable
         k += 1;
     }
     if addr == 0 {
