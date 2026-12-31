@@ -33,14 +33,15 @@ pub struct Thread {
     pub rsp: u64,
     pub id: u64,
     pub state: u8, // 0 ready, 1 running
+    pub prio: u8,  // 0 = low, 1 = normal (higher = zyada turns)
 }
 
 const MAX_THREADS: usize = 4;
 static mut THREADS: [Thread; MAX_THREADS] = [
-    Thread { rsp: 0, id: 0, state: 1 },
-    Thread { rsp: 0, id: 0, state: 0 },
-    Thread { rsp: 0, id: 0, state: 0 },
-    Thread { rsp: 0, id: 0, state: 0 },
+    Thread { rsp: 0, id: 0, state: 1, prio: 1 },
+    Thread { rsp: 0, id: 0, state: 0, prio: 1 },
+    Thread { rsp: 0, id: 0, state: 0, prio: 1 },
+    Thread { rsp: 0, id: 0, state: 0, prio: 1 },
 ];
 static mut NUM: usize = 1;
 static mut CURRENT: usize = 0;
@@ -65,6 +66,7 @@ pub unsafe fn spawn(entry: u64, id: u64) -> usize {
     THREADS[NUM].rsp = sp;
     THREADS[NUM].id = id;
     THREADS[NUM].state = 0;
+    THREADS[NUM].prio = 1;
     let idx = NUM;
     NUM += 1;
     idx
@@ -75,7 +77,18 @@ pub unsafe fn schedule() {
     if n < 2 {
         return;
     }
-    let mut next = (CURRENT + 1) % n;
+    // priority: sabse zyada prio wala ready thread chuno (round-robin same prio me)
+    let mut next = CURRENT;
+    let mut best: u8 = 0;
+    let mut i = 1usize;
+    while i <= n {
+        let cand = (CURRENT + i) % n;
+        if THREADS[cand].prio > best {
+            best = THREADS[cand].prio;
+            next = cand;
+        }
+        i += 1;
+    }
     if next == CURRENT {
         return;
     }
