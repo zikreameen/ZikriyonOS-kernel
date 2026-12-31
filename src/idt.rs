@@ -214,6 +214,7 @@ pub extern "C" fn isr_dispatch(regs: *mut u64) {
                 serial_write("\r\n");
             }
             serial_write("Zikriyon Kernel PANIC\r\n");
+            crate::fb_panic();
             loop { core::arch::asm!("hlt") }
         }
         if vector == 32 {

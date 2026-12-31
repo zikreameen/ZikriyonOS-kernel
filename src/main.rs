@@ -477,6 +477,25 @@ unsafe fn fb_gfx_test() {
     }
 }
 
+/// Graphical panic screen: framebuffer ko dark red + band paint karo (exception pe).
+pub unsafe fn fb_panic() {
+    let addr = *(0x4FF8 as *const u32) as u64;
+    if addr == 0 {
+        return;
+    }
+    let p = addr as *mut u32;
+    let mut y = 0u32;
+    while y < 768 {
+        let c: u32 = if y < 120 { 0x002020C0 } else { 0x00101060 };
+        let mut x = 0u32;
+        while x < 1024 {
+            *p.add((y * 1024 + x) as usize) = c;
+            x += 1;
+        }
+        y += 1;
+    }
+}
+
 #[no_mangle]
 pub unsafe extern "C" fn memset(dst: *mut u8, c: i32, n: usize) -> *mut u8 {
     let mut i = 0usize;
