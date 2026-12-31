@@ -200,7 +200,7 @@ pub extern "C" fn syscall_dispatch(regs: *mut u64) {
     unsafe {
         let rax = *regs.add(14);
         // fast reject: valid syscall numbers 1..=9
-        if rax == 0 || rax > 15 {
+        if rax == 0 || rax > 16 {
             serial_write("syscall: unknown ");
             serial_hex(rax);
             serial_write("\r\n");
@@ -226,6 +226,18 @@ pub extern "C" fn syscall_dispatch(regs: *mut u64) {
         } else if rax == 6 {
             // sys_kbd_read() -> next char (0 = none)
             *regs.add(14) = crate::kbd::pop() as u64;
+            return;
+        } else if rax == 16 {
+            // sys_close(fd)
+            let fd = *regs.add(9) as usize;
+            if fd < 8 && FDS[fd].used {
+                FDS[fd].used = false;
+                FDS[fd].size = 0;
+                FDS[fd].pos = 0;
+                *regs.add(14) = 0;
+            } else {
+                *regs.add(14) = u64::MAX;
+            }
             return;
         } else if rax == 15 {
             // sys_sleep(ticks)
