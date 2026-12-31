@@ -2,7 +2,23 @@
 
 ZikriyonOS ka apna kernel — **100% scratch**, koi Linux code nahi. Rust `no_std`.
 
-## Status: K2 DONE — memory (E820 + bitmap PMM + bump heap)
+## Status: K3 DONE — IDT + exceptions + PIC + PIT timer
+
+- `src/idt.rs`: IDT (256 entries), 48 ISR stubs (asm, AT&T syntax via `.att_syntax prefix`),
+  exception handler (vector, err, rip, CR2 for #PF), PIC 8259 remap (32..47), PIT 100 Hz
+- `_entry` in `.text.entry` (linker.ld me sabse pehle -> 0x100000 pe, stage2 isi pe jump karta hai)
+- test: 150 timer ticks (0x32/0x64/0x96 print) + `int3` exception catch
+
+```
+K3: IDT + PIC + PIT (100 Hz)
+tick 0x32 / tick 0x64 / tick 0x96
+K3: timer ticks ok = 0x96
+K3: test exception (int3)
+!! EXCEPTION 0x3 err=0x0 rip=0x1018FA
+Zikriyon Kernel PANIC
+```
+
+## K2 DONE — memory (E820 + bitmap PMM + bump heap)
 
 - stage2 E820 map collect karta hai (entries @0x5000, count @0x4FFC)
 - kernel: bitmap PMM (1 GiB / 4 KiB pages), `alloc_page()`, `pmm_mark_free/used`

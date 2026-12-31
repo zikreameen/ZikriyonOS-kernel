@@ -5,6 +5,8 @@
 
 use core::panic::PanicInfo;
 
+mod idt;
+
 const COM1: u16 = 0x3F8;
 
 unsafe fn outb(port: u16, val: u8) {
@@ -28,12 +30,12 @@ unsafe fn serial_putc(c: u8) {
     while inb(COM1 + 5) & 0x20 == 0 {}
     outb(COM1, c);
 }
-fn serial_write(s: &str) {
+pub fn serial_write(s: &str) {
     for &b in s.as_bytes() {
         unsafe { serial_putc(b) }
     }
 }
-fn serial_hex(mut n: u64) {
+pub fn serial_hex(mut n: u64) {
     let hex = b"0123456789ABCDEF";
     let hp = hex.as_ptr();
     serial_write("0x");
@@ -225,6 +227,21 @@ pub extern "C" fn kmain() -> ! {
             serial_write("\r\n");
         }
         serial_write("K2: memory ok\r\n");
+
+        // ---- K3: IDT + PIC + PIT ----
+        idt::init();
+        serial_write("K3: IDT + PIC + PIT (100 Hz)\r\n");
+        core::arch::asm!("sti");
+        // wait ~1.5 s of timer ticks
+        while idt::ticks() < 150 {
+            core::arch::asm!("hlt");
+        }
+        serial_write("K3: timer ticks ok = ");
+        serial_hex(idt::ticks());
+        serial_write("\r\n");
+        serial_write("K3: test exception (int3)\r\n");
+        core::arch::asm!("int3");
+        serial_write("K3: unreachable\r\n");
     }
     loop {
         unsafe { core::arch::asm!("hlt") }
