@@ -455,7 +455,7 @@ unsafe fn fb_gfx_test() {
     let p = addr as *mut u32;
     let _ = &p;
     let mut y = 0u32;
-    while y < 60 {
+    while y < 768 {
         let mut x = 0u32;
         while x < 1024 {
             let c: u32 = if y < 40 { 0x00C06700 } else if y < 80 { 0x00F8E8DC } else { 0x00F5DDCB };

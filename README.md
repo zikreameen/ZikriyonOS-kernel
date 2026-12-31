@@ -2,7 +2,14 @@
 
 ZikriyonOS ka apna kernel — **100% scratch**, koi Linux code nahi. Rust `no_std`.
 
-## Status: K7 — VBE graphics (WIP, draw disabled)
+## Status: K7 — VBE graphics WORKS (1024x768x32)
+
+- screendump: 1024x768 PPM (2,359,296 bytes), top band RGB(192,103,0) = cobalt,
+  body RGB(245,221,203) = sky -> framebuffer draw visible
+- fixes: PDE PS bit (0x80) + PWT/PCD -> 0x9B; CR3 reload after map; PD page zeroed;
+  fb_gfx_test called after IDT init (so faults print)
+
+### VBE graphics (old WIP note)
 
 **Hang finding**: framebuffer (0xFD000000) me likhne se boot hang hota hai (page-table
 mapping + draw loop); mapping/draw disabled karke boot theek hai. Next: mapping debug
