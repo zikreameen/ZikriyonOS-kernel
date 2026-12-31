@@ -231,6 +231,8 @@ pub extern "C" fn kmain() -> ! {
             } else {
                 serial_write("FAIL");
             }
+            serial_write(" last=");
+            serial_hex(ata::LAST_ST as u64);
             serial_write("\r\n");
         }
         // heap test
@@ -310,11 +312,16 @@ pub extern "C" fn kmain() -> ! {
             // FAT32 disk: pehle primary slave, phir secondary master try karo
             let sec = kmalloc(512, 16) as *mut u8;
             ata::set_channel(0x1F0, true);
+            serial_write("ata st(1F0,slave)=");
+            serial_hex(ata::status() as u64);
             let mut ok = ata::read_sector(0, sec);
             if !ok {
                 ata::set_channel(0x170, false);
+                serial_write(" st(170,mas)=");
+                serial_hex(ata::status() as u64);
                 ok = ata::read_sector(0, sec);
             }
+            serial_write("\r\n");
             serial_write(if ok { "K6: FAT disk found\r\n" } else { "K6: no FAT disk\r\n" });
             match fat32::mount(sec) {
                 Some(f) => {
