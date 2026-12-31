@@ -227,11 +227,27 @@ pub extern "C" fn isr_dispatch(regs: *mut u64) {
             crate::sched::on_tick(TICKS);
             return;
         }
+        if vector == 0x80 {
+            crate::usermode::syscall_dispatch(regs);
+            return;
+        }
         if vector >= 32 && vector < 48 {
             if vector >= 40 { outb(0xA0, 0x20); }
             outb(0x20, 0x20);
         }
     }
+}
+
+/// Set an IDT gate (used for the int 0x80 syscall gate, DPL 3).
+pub unsafe fn set_gate(vec: usize, addr: u64, attr: u8) {
+    let e = &mut IDT.0[vec];
+    e.off_lo = (addr & 0xFFFF) as u16;
+    e.sel = 0x08;
+    e.ist = 0;
+    e.attr = attr;
+    e.off_mid = ((addr >> 16) & 0xFFFF) as u16;
+    e.off_hi = ((addr >> 32) & 0xFFFF_FFFF) as u32;
+    e.zero = 0;
 }
 
 pub fn ticks() -> u64 {

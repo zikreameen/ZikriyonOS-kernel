@@ -7,6 +7,7 @@ use core::panic::PanicInfo;
 
 mod idt;
 mod sched;
+mod usermode;
 
 const COM1: u16 = 0x3F8;
 
@@ -27,7 +28,7 @@ unsafe fn serial_init() {
     outb(COM1 + 2, 0xC7);
     outb(COM1 + 4, 0x0B);
 }
-unsafe fn serial_putc(c: u8) {
+pub unsafe fn serial_putc(c: u8) {
     while inb(COM1 + 5) & 0x20 == 0 {}
     outb(COM1, c);
 }
@@ -273,6 +274,11 @@ pub extern "C" fn kmain() -> ! {
             }
         }
         serial_write("\r\nK4: main done\r\n");
+
+        // ---- K5: ring 3 + int 0x80 ----
+        usermode::init();
+        serial_write("K5: GDT+TSS+user segs, entering ring 3\r\n");
+        usermode::enter_user();
     }
     loop {
         unsafe { core::arch::asm!("hlt") }

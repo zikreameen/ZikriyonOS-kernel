@@ -2,7 +2,15 @@
 
 ZikriyonOS ka apna kernel — **100% scratch**, koi Linux code nahi. Rust `no_std`.
 
-## Status: K4 DONE — kernel threads + round-robin scheduler
+## Status: K5 DONE — ring 3 + int 0x80 syscalls
+
+- `src/usermode.rs`: naya GDT (null, kcode 0x08, kdata 0x10, udata 0x18, ucode 0x20, TSS 0x28),
+  TSS + `ltr`, page tables pe USER bit (PML4/PDPT/PD), IDT gate 0x80 (DPL3, attr 0xEE)
+- `enter_user()`: `iretq` -> ring 3 (CS 0x23, SS 0x1B, RFLAGS 0x202), TSS.rsp0 = kernel stack
+- syscalls: `rax=1` sys_write(buf,len) -> serial, `rax=2` sys_exit
+- output: `hello from ring 3` + `K5: sys_exit from ring 3 ok`
+
+## K4 DONE — kernel threads + round-robin scheduler
 
 - `src/sched.rs`: `Thread { rsp, id, state }`, 4 slots, `spawn(entry, id)` (stack PMM page se,
   fake frame: r15..rbx + ret address), `schedule()` (round-robin), `ctx_switch(prev_rsp_ptr, next_rsp)`
