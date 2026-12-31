@@ -12,6 +12,7 @@ mod kbd;
 mod fb;
 mod mouse;
 mod ata;
+mod fat32;
 
 const COM1: u16 = 0x3F8;
 
@@ -302,6 +303,32 @@ pub extern "C" fn kmain() -> ! {
             } else {
                 serial_write("K6: ATA read FAIL\r\n");
             }
+        }
+
+        // ---- K6: FAT32 on secondary disk (slave) ----
+        {
+            // FAT32 disk: pehle primary slave, phir secondary master try karo
+            let sec = kmalloc(512, 16) as *mut u8;
+            ata::set_channel(0x1F0, true);
+            let mut ok = ata::read_sector(0, sec);
+            if !ok {
+                ata::set_channel(0x170, false);
+                ok = ata::read_sector(0, sec);
+            }
+            serial_write(if ok { "K6: FAT disk found\r\n" } else { "K6: no FAT disk\r\n" });
+            match fat32::mount(sec) {
+                Some(f) => {
+                    serial_write("K6: FAT32 mounted, root cluster=");
+                    serial_hex(f.root_cluster as u64);
+                    serial_write("\r\n");
+                    let n = fat32::list_root(&f, sec);
+                    serial_write("K6: root entries=");
+                    serial_hex(n as u64);
+                    serial_write("\r\n");
+                }
+                None => serial_write("K6: FAT32 mount FAIL\r\n"),
+            }
+            ata::set_channel(0x1F0, false);
         }
 
         // ---- K5: ring 3 + int 0x80 ----

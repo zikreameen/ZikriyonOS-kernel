@@ -1,16 +1,21 @@
 //! Zikriyon Kernel — K6: ATA PIO (LBA28) sector read.
 static mut SLAVE: bool = false;
+static mut BASE: u16 = 0x1F0;
 
 unsafe fn inb(p: u16) -> u8 { let v: u8; core::arch::asm!("in al, dx", out("al") v, in("dx") p, options(nomem, nostack, preserves_flags)); v }
 unsafe fn outb(p: u16, v: u8) { core::arch::asm!("out dx, al", in("dx") p, in("al") v, options(nomem, nostack, preserves_flags)); }
 unsafe fn inw(p: u16) -> u16 { let v: u16; core::arch::asm!("in ax, dx", out("ax") v, in("dx") p, options(nomem, nostack, preserves_flags)); v }
 
 pub unsafe fn set_slave(s: bool) { SLAVE = s; }
+pub unsafe fn set_channel(base: u16, slave: bool) { BASE = base; SLAVE = slave; }
 
 pub unsafe fn read_sector(lba: u32, buf: *mut u8) -> bool {
-    let base: u16 = 0x1F0;
+    let base: u16 = BASE;
     let sel: u8 = if SLAVE { 0xB0 } else { 0xE0 };
     outb(base + 6, sel | ((lba >> 24) & 0x0F) as u8);
+    // drive select ke baad 400 ns delay (status port 4 baar padho)
+    let mut d = 0usize;
+    while d < 4 { let _ = inb(base + 7); d += 1; }
     outb(base + 2, 1);
     outb(base + 3, (lba & 0xFF) as u8);
     outb(base + 4, ((lba >> 8) & 0xFF) as u8);
