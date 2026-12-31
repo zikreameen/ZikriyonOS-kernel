@@ -207,7 +207,6 @@ pub extern "C" fn kmain() -> ! {
     unsafe { serial_init() }
     unsafe { enable_sse() }   // SSE pehle: rustc ka vectorized loop (fb::clear) warna #UD deta hai
     unsafe { fb::clear() }
-    unsafe { fb_gfx_test() }
     serial_write("\r\n");
     serial_write("Zikriyon Kernel 0.2.0 - ZIKOS\r\n");
     serial_write("boot: BIOS | long mode | identity paging 1 GiB\r\n");
@@ -254,9 +253,11 @@ pub extern "C" fn kmain() -> ! {
         }
         serial_write("K2: memory ok\r\n");
 
+
         // ---- K3: IDT + PIC + PIT ----
         idt::init();
         serial_write("K3: IDT + PIC + PIT (100 Hz)\r\n");
+        fb_gfx_test(); // ab IDT set hai -> fault ho to print hoga
         core::arch::asm!("sti");
         // wait ~1.5 s of timer ticks
         while idt::ticks() < 150 {
@@ -412,10 +413,6 @@ unsafe fn fb_gfx_test() {
     serial_write("vbe: fb addr=");
     serial_hex(addr);
     serial_write("\r\n");
-    // framebuffer draw abhi disabled (boot hang hota hai) — sirf addr print
-    if true {
-        return;
-    }
     // framebuffer ko page tables me map karo (PDPT[3] -> naya PD, 2 MiB pages)
     let pd = alloc_page();
     // naya PD page zero karo (warna garbage entries -> random mappings)
@@ -434,17 +431,31 @@ unsafe fn fb_gfx_test() {
     let pdi = ((addr >> 21) & 0x1FF) as usize;
     let mut k = 0usize;
     while k < 4 {
-        *((pd + k as u64 * 8) as *mut u64).add(pdi + k) = (addr & !0x1FFFFF) + (k as u64) * 0x200000 | 0x83;
+        *((pd + k as u64 * 8) as *mut u64).add(pdi + k) = (addr & !0x1FFFFF) + (k as u64) * 0x200000 | 0x9B;
         k += 1;
     }
     if addr == 0 {
         return;
     }
+    // mapping ke baad CR3 reload (TLB flush)
+    let cr3: u64;
+    core::arch::asm!("mov {}, cr3", out(reg) cr3);
+    core::arch::asm!("mov cr3, {}", in(reg) cr3);
+    serial_write("vbe: pdpt3=");
+    serial_hex(*(0x2000 as *const u64).add(3));
+    serial_write(" pde=");
+    serial_hex(*((pd as *const u64).add(pdi)));
+    serial_write("\r\n");
+    serial_write("vbe: mapped, pd=");
+    serial_hex(pd);
+    serial_write(" pdi=");
+    serial_hex(pdi as u64);
+    serial_write("\r\n");
     // 1024x768x32: top band cobalt, rest sky blue
     let p = addr as *mut u32;
     let _ = &p;
     let mut y = 0u32;
-    while y < 768 {
+    while y < 60 {
         let mut x = 0u32;
         while x < 1024 {
             let c: u32 = if y < 40 { 0x00C06700 } else if y < 80 { 0x00F8E8DC } else { 0x00F5DDCB };
