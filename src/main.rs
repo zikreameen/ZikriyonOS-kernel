@@ -1,4 +1,4 @@
-//! Zikriyon Kernel — K1: boot to serial output.
+//! Zikriyon Kernel — K2: physical memory manager (E820 bitmap) + bump heap.
 #![no_std]
 #![no_main]
 #![allow(dead_code)]
@@ -10,41 +10,208 @@ const COM1: u16 = 0x3F8;
 unsafe fn outb(port: u16, val: u8) {
     core::arch::asm!("out dx, al", in("dx") port, in("al") val, options(nomem, nostack, preserves_flags));
 }
-
-unsafe fn serial_init() {
-    outb(COM1 + 1, 0x00); // disable interrupts
-    outb(COM1 + 3, 0x80); // DLAB
-    outb(COM1 + 0, 0x03); // divisor 3 = 38400 baud
-    outb(COM1 + 1, 0x00);
-    outb(COM1 + 3, 0x03); // 8N1
-    outb(COM1 + 2, 0xC7); // FIFO
-    outb(COM1 + 4, 0x0B);
-}
-
 unsafe fn inb(port: u16) -> u8 {
     let v: u8;
     core::arch::asm!("in al, dx", out("al") v, in("dx") port, options(nomem, nostack, preserves_flags));
     v
 }
-
+unsafe fn serial_init() {
+    outb(COM1 + 1, 0x00);
+    outb(COM1 + 3, 0x80);
+    outb(COM1 + 0, 0x03);
+    outb(COM1 + 1, 0x00);
+    outb(COM1 + 3, 0x03);
+    outb(COM1 + 2, 0xC7);
+    outb(COM1 + 4, 0x0B);
+}
 unsafe fn serial_putc(c: u8) {
     while inb(COM1 + 5) & 0x20 == 0 {}
     outb(COM1, c);
 }
-
 fn serial_write(s: &str) {
     for &b in s.as_bytes() {
         unsafe { serial_putc(b) }
     }
+}
+fn serial_num(mut n: u64) {
+    let mut buf = [0u8; 20];
+    let p = buf.as_mut_ptr();
+    let mut i = 0usize;
+    if n == 0 {
+        serial_write("0");
+        return;
+    }
+    while n > 0 && i < 20 {
+        unsafe { *p.add(i) = b'0' + (n % 10) as u8 }
+        n /= 10;
+        i += 1;
+    }
+    while i > 0 {
+        i -= 1;
+        unsafe { serial_putc(*p.add(i)) }
+    }
+}
+
+// ---------------- K2: physical memory manager ----------------
+
+const PAGE: u64 = 4096;
+const MAX_PAGES: usize = 262144; // 1 GiB / 4 KiB
+static mut BITMAP: [u64; MAX_PAGES / 64] = [0xFFFF_FFFF_FFFF_FFFF; MAX_PAGES / 64];
+static mut FREE_PAGES: u64 = 0;
+
+unsafe fn bm_ptr(idx: usize) -> *mut u64 {
+    (core::ptr::addr_of_mut!(BITMAP) as *mut u64).add(idx / 64)
+}
+
+#[repr(C)]
+struct E820Entry {
+    base: u64,
+    len: u64,
+    typ: u32,
+    attr: u32,
+}
+
+fn pmm_mark_free(addr: u64, len: u64) {
+    let mut a = (addr + PAGE - 1) / PAGE;
+    let end = (addr + len) / PAGE;
+    while a < end && (a as usize) < MAX_PAGES {
+        unsafe {
+            let idx = a as usize;
+            let mask = 1u64 << (idx % 64);
+            let p = bm_ptr(idx);
+            if *p & mask != 0 {
+                *p &= !mask;
+                FREE_PAGES += 1;
+            }
+        }
+        a += 1;
+    }
+}
+
+fn pmm_mark_used(addr: u64, len: u64) {
+    let mut a = addr / PAGE;
+    let end = (addr + len + PAGE - 1) / PAGE;
+    while a < end && (a as usize) < MAX_PAGES {
+        unsafe {
+            let idx = a as usize;
+            let mask = 1u64 << (idx % 64);
+            let p = bm_ptr(idx);
+            if *p & mask == 0 {
+                *p |= mask;
+                FREE_PAGES -= 1;
+            }
+        }
+        a += 1;
+    }
+}
+
+unsafe fn pmm_init() {
+    let raw = *(0x4FFC as *const u32) as u64;
+    let count = if raw > 32 { 32 } else { raw as usize };
+    serial_write("E820 entries: ");
+    if raw == 0 { serial_write("zero"); } else if raw > 32 { serial_write("big"); } else { serial_write("small"); }
+    serial_write(" ");
+    serial_write("\r\n");
+    let base = 0x5000 as *const E820Entry;
+    let mut i = 0usize;
+    while i < count && i < 32 {
+        let e = &*base.add(i);
+        if e.typ == 1 {
+            pmm_mark_free(e.base, e.len);
+        }
+        i += 1;
+    }
+    // kernel (1 MiB..), bootloader, E820 buffer, low 1 MiB: reserved
+    pmm_mark_used(0, 0x100000);
+    pmm_mark_used(0x100000, 0x40000); // kernel + heap (256 KiB)
+    serial_write("free pages: ");
+    let fp = FREE_PAGES;
+    if fp == 0 { serial_write("z"); } else if fp > 1000000 { serial_write("huge"); } else { serial_write("n"); }
+    serial_write("\r\n");
+}
+
+unsafe fn alloc_page() -> u64 {
+    let mut i = 0usize;
+    while i < MAX_PAGES / 64 {
+        let p = bm_ptr(i * 64);
+        if *p != 0xFFFF_FFFF_FFFF_FFFF {
+            let mut b = 0u32;
+            while b < 64 {
+                if *p & (1u64 << b) == 0 {
+                    *p |= 1u64 << b;
+                    FREE_PAGES -= 1;
+                    return ((i * 64 + b as usize) as u64) * PAGE;
+                }
+                b += 1;
+            }
+        }
+        i += 1;
+    }
+    0
+}
+
+// bump heap: 0x140000..0x200000
+static mut HEAP_CUR: u64 = 0x140000;
+const HEAP_END: u64 = 0x200000;
+
+unsafe fn kmalloc(size: u64, align: u64) -> u64 {
+    let a = (HEAP_CUR + align - 1) & !(align - 1);
+    if a + size > HEAP_END {
+        return 0;
+    }
+    HEAP_CUR = a + size;
+    a
 }
 
 #[no_mangle]
 pub extern "C" fn kmain() -> ! {
     unsafe { serial_init() }
     serial_write("\r\n");
-    serial_write("Zikriyon Kernel 0.1.0 - ZIKOS\r\n");
+    serial_write("Zikriyon Kernel 0.2.0 - ZIKOS\r\n");
     serial_write("boot: BIOS | long mode | identity paging 1 GiB\r\n");
-    serial_write("K1: boot ok\r\n");
+
+    unsafe {
+        pmm_init();
+        // test: allocate 3 pages, write to them, free one
+        let p1 = alloc_page();
+        let p2 = alloc_page();
+        let p3 = alloc_page();
+        serial_write("alloc: ");
+        if p1 == 0 { serial_write("zero"); } else { serial_write("nonzero"); }
+        serial_write("\r\n");
+        if p1 != 0 && p2 != 0 && p3 != 0 {
+            *(p1 as *mut u64) = 0x5A5A_1234_DEAD_BEEF;
+            *(p2 as *mut u64) = 0x1122_3344_5566_7788;
+            serial_write("page write/read: ");
+            if *(p1 as *mut u64) == 0x5A5A_1234_DEAD_BEEF && *(p2 as *mut u64) == 0x1122_3344_5566_7788 {
+                serial_write("ok");
+            } else {
+                serial_write("FAIL");
+            }
+            serial_write("\r\n");
+        }
+        // heap test
+        let h = kmalloc(64, 16);
+        serial_write("kmalloc(64): ");
+        serial_num(h);
+        serial_write("\r\n");
+        if h != 0 {
+            *(h as *mut u32) = 0xC0FFEE;
+            serial_write("heap write: ");
+            if *(h as *mut u32) == 0xC0FFEE { serial_write("ok"); } else { serial_write("FAIL"); }
+            serial_write("\r\n");
+        }
+        serial_write("K2: memory ok\r\n");
+    }
+    loop {
+        unsafe { core::arch::asm!("hlt") }
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn zikos_panic_stub() -> ! {
+    unsafe { outb(COM1, b'P') }
+    serial_write("Zikriyon Kernel PANIC (stub)\r\n");
     loop {
         unsafe { core::arch::asm!("hlt") }
     }

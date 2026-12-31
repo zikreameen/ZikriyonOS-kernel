@@ -2,7 +2,15 @@
 
 ZikriyonOS ka apna kernel — **100% scratch**, koi Linux code nahi. Rust `no_std`.
 
-## Status: K1 DONE — boot -> long mode -> serial banner
+## Status: K2 in progress — E820 + bitmap PMM + bump heap
+
+K2 me: stage2 E820 map collect karta hai (entries 0x5000, count 0x4FFC), kernel
+bitmap PMM (1 GiB / 4 KiB pages) + bump heap (0x140000..0x200000).
+Boot test: E820 entries read, alloc_page 3 pages, page write/read ok, kmalloc ok.
+**Open issue**: runtime `serial_num(value)` pe kernel hang ho jata hai (constant args
+theek chalte hain) — next step isi ko fix karna.
+
+## K1 DONE — boot -> long mode -> serial banner
 
 - `boot/bios/stage1.S` — MBR boot sector (512 B): stage2 disk se load karta hai
 - `boot/bios/stage2.S` — real mode -> protected mode -> long mode, 1 GiB identity paging

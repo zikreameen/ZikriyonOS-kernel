@@ -15,7 +15,12 @@ ld -m elf_i386 -Ttext 0x7E00 --oformat binary -o build/stage2.bin build/stage2.o
 rustc --edition 2021 --crate-type bin --emit obj -C panic=abort -C opt-level=2 \
       -C relocation-model=static -C code-model=kernel \
       -o build/kernel.o src/main.rs
-ld -T linker.ld -o build/kernel.elf build/kernel.o
+# core ke panicking symbols ko apne stub pe alias karo (obj-only link me core ka object nahi aata)
+DEFS=""
+for sym in $(nm -u build/kernel.o | awk '{print $2}' | grep '^_ZN4core.*panicking' || true); do
+    DEFS="$DEFS --defsym=$sym=zikos_panic_stub"
+done
+ld -T linker.ld $DEFS -o build/kernel.elf build/kernel.o
 objcopy -O binary build/kernel.elf build/kernel.bin
 
 # 3) disk image: stage1 (1 sector) + stage2 (64 sectors) + kernel (128 sectors)

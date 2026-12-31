@@ -21,6 +21,24 @@ _start:
     mov dx, 0x3F8
     mov al, 'A'
     out dx, al
+    # E820 memory map -> entries at 0x5000 (24 bytes each), count at 0x4FFC
+    mov dword ptr [0x4FFC], 0
+    mov di, 0x5000
+    xor ebx, ebx
+1:
+    mov eax, 0xE820
+    mov edx, 0x534D4150
+    mov ecx, 24
+    mov dword ptr [di + 20], 1
+    int 0x15
+    jc 2f
+    cmp eax, 0x534D4150
+    jne 2f
+    inc dword ptr [0x4FFC]
+    add di, 24
+    test ebx, ebx
+    jnz 1b
+2:
     # enable PAE
     mov eax, 0x80000001
     cpuid
