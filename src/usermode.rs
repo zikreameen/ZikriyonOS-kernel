@@ -200,7 +200,7 @@ pub extern "C" fn syscall_dispatch(regs: *mut u64) {
     unsafe {
         let rax = *regs.add(14);
         // fast reject: valid syscall numbers 1..=9
-        if rax == 0 || rax > 10 {
+        if rax == 0 || rax > 11 {
             serial_write("syscall: unknown ");
             serial_hex(rax);
             serial_write("\r\n");
@@ -226,6 +226,10 @@ pub extern "C" fn syscall_dispatch(regs: *mut u64) {
         } else if rax == 6 {
             // sys_kbd_read() -> next char (0 = none)
             *regs.add(14) = crate::kbd::pop() as u64;
+            return;
+        } else if rax == 11 {
+            // sys_yield() — scheduler ko mauka do
+            crate::sched::schedule();
             return;
         } else if rax == 10 {
             // sys_getmem() -> free pages (4 KiB each)
