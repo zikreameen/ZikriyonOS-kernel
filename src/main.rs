@@ -358,6 +358,11 @@ pub extern "C" fn kmain() -> ! {
                     serial_hex(f.root_cluster as u64);
                     serial_write("\r\n");
                     let n = fat32::list_root(&f, sec);
+                    let dst = 0x400000 as *mut u8;
+                    let sz = fat32::read_file(&f, sec, "HELLO.BIN", dst);
+                    serial_write("K7: loaded HELLO.BIN size=");
+                    serial_hex(sz as u64);
+                    serial_write("\r\n");
                     serial_write("K6: root entries=");
                     serial_hex(n as u64);
                     serial_write("\r\n");
@@ -374,7 +379,7 @@ pub extern "C" fn kmain() -> ! {
         // ---- K5: ring 3 + int 0x80 ----
         usermode::init();
         serial_write("K5: GDT+TSS+user segs, entering ring 3\r\n");
-        usermode::enter_user();
+        usermode::enter_user_at(0x400000);
     }
     loop {
         unsafe { core::arch::asm!("hlt") }

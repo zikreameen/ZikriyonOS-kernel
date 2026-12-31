@@ -115,3 +115,38 @@ pub unsafe fn list_root(f: &Fat, sec: *mut u8) -> u32 {
     }
     count
 }
+
+/// Read a file (8.3 name) from the root dir into dest; returns size (0 if not found).
+pub unsafe fn read_file(f: &Fat, sec: *mut u8, name: &str, dest: *mut u8) -> u32 {
+    if !ata::read_sector48(cluster_sector(f, f.root_cluster) as u64, sec) {
+        return 0;
+    }
+    let mut i = 0usize;
+    while i < 16 {
+        let e = sec.add(i * 32);
+        if *e == 0 { break; }
+        if *e == 0xE5 { i += 1; continue; }
+        // build 8.3 name
+        let mut nb = [0u8; 13];
+        let mut k = 0usize;
+        let mut j = 0usize;
+        while j < 8 { let c = *e.add(j); if c != b' ' && c != 0 { nb[k] = c; k += 1; } j += 1; }
+        nb[k] = b'.'; k += 1;
+        let mut j = 0usize;
+        while j < 3 { let c = *e.add(8 + j); if c == b' ' || c == 0 { break; } nb[k] = c; k += 1; j += 1; }
+        let nm = core::str::from_utf8_unchecked(&nb[..k]);
+        if nm == name {
+            let cl = (rd16(e, 20) as u32) << 16 | rd16(e, 26) as u32;
+            let size = rd32(e, 28);
+            if !ata::read_sector48(cluster_sector(f, cl) as u64, sec) { return 0; }
+            let mut n = 0usize;
+            while n < size as usize && n < 4096 {
+                *dest.add(n) = *sec.add(n);
+                n += 1;
+            }
+            return size;
+        }
+        i += 1;
+    }
+    0
+}

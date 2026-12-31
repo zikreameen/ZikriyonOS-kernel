@@ -94,6 +94,27 @@ pub unsafe fn init() {
     crate::idt::set_gate(0x80, syscall_stub as u64, 0xEE);
 }
 
+pub unsafe fn enter_user_at(entry: u64) -> ! {
+    let kstack = crate::alloc_page() + 4096;
+    TSS.rsp0 = kstack;
+    let ustack = crate::alloc_page();
+    let usp = ustack + 4096;
+    core::arch::asm!(
+        "push {ss}",
+        "push {sp}",
+        "push {fl}",
+        "push {cs}",
+        "push {ip}",
+        "iretq",
+        ss = in(reg) 0x1Bu64,
+        sp = in(reg) usp,
+        fl = in(reg) 0x202u64,
+        cs = in(reg) 0x23u64,
+        ip = in(reg) entry,
+        options(noreturn)
+    );
+}
+
 pub unsafe fn enter_user() -> ! {
     // TSS.rsp0: ring 3 -> ring 0 switch pe CPU yahi stack use karta hai
     let kstack = crate::alloc_page() + 4096;

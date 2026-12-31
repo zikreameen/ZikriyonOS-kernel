@@ -2,7 +2,15 @@
 
 ZikriyonOS ka apna kernel — **100% scratch**, koi Linux code nahi. Rust `no_std`.
 
-## Status: K6 DONE + ATA PIO
+## Status: K7 (first step) — userland program from FAT32 in ring 3
+
+- `user/hello.rs` + `user/link.ld` -> flat binary at 0x400000 (`build/hello.bin`, 80 bytes)
+- `tools/mkfat32.py`: HELLO.BIN entry (cluster 4) image me
+- `fat32::read_file(name, dest)` — root dir me 8.3 name dhoondh ke cluster padhta hai
+- `usermode::enter_user_at(entry)` — ring 3 entry kisi bhi address pe
+- output: `K7: loaded HELLO.BIN size=0x50` -> `hello from zikriyon userland!`
+
+### K6 DONE + ATA PIO
 
 - `src/ata.rs`: ATA PIO LBA28 sector read (primary master/slave), 256-word reads
 - test: boot disk sector 0 read -> `0xFA 0x31 0xC0 0x8E 0xD8 ...` (stage1 ke pehle bytes)

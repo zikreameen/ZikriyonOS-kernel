@@ -60,6 +60,16 @@ root = cluster_off(2)
 img[root:root+32] = dirent('ZIKRIYON', 'OS', 0, 0, 0x08)   # volume label
 img[root+32:root+64] = dirent('HELLO', 'TXT', 3, 13)
 img[cluster_off(3):cluster_off(3)+13] = b'hello zikriyon'
+try:
+    hb = open('build/hello.bin', 'rb').read()
+except FileNotFoundError:
+    hb = b''
+if hb:
+    img[root+64:root+96] = dirent('HELLO', 'BIN', 4, len(hb))
+    for f in range(NUM_FATS):
+        off = (RESERVED + f * FAT_SIZE) * SEC
+        fat_set(off, 4, 0x0FFFFFFF)
+    img[cluster_off(4):cluster_off(4)+len(hb)] = hb
 if len(img) % SEC: img += b'\x00' * (SEC - len(img) % SEC)
 open('build/fat32.img', 'wb').write(img)
 print('fat32.img written:', len(img), 'bytes, data_start sector', DATA_START)
