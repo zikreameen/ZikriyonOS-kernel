@@ -428,6 +428,11 @@ pub unsafe extern "C" fn memcmp(a: *const u8, b: *const u8, n: usize) -> i32 {
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn bcmp(a: *const u8, b: *const u8, n: usize) -> i32 {
+    memcmp(a, b, n)
+}
+
+#[no_mangle]
 pub extern "C" fn zikos_panic_stub() -> ! {
     unsafe { outb(COM1, b'P') }
     serial_write("Zikriyon Kernel PANIC (stub)\r\n");

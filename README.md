@@ -2,7 +2,15 @@
 
 ZikriyonOS ka apna kernel — **100% scratch**, koi Linux code nahi. Rust `no_std`.
 
-## Status: K7 — ELF64 loader (userland ELF from FAT32 -> ring 3)
+## Status: K7 — sys_read works (FAT32 file -> user buffer)
+
+- `sys_read(name_ptr, name_len, buf, max)` (rax=3) -> FAT32 se file padh ke user buffer me
+- bug jo mila: syscall handler me ATA channel **slave** select nahi tha -> wrong disk se read
+  -> n=0. Fix: `ata::set_channel(0x1F0, true)` around the read.
+- `bcmp` bhi provide kiya (string compare -> core ka bcmp)
+- output: `userland: HELLO.TXT = hello zikriyon`
+
+### ELF64 loader (userland ELF from FAT32 -> ring 3)
 
 - `src/elfload.rs`: ELF64 header + PT_LOAD segments (filesz copy, memsz zero), entry point
 - `fat32::read_file_chain` + `fat_next`: multi-cluster file (cluster chain FAT se follow)

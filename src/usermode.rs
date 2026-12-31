@@ -166,11 +166,14 @@ pub extern "C" fn syscall_dispatch(regs: *mut u64) {
             }
             let name = core::str::from_utf8_unchecked(&nm[..i]);
             let mut n = 0u32;
+            // FAT disk primary slave pe hai — syscall ke waqt channel select karo
+            crate::ata::set_channel(0x1F0, true);
             let fp = core::ptr::addr_of!(crate::fat32::FAT_INFO);
             if let Some(f) = &*fp {
                 let sec = core::ptr::addr_of_mut!(crate::fat32::FAT_SEC) as *mut u8;
                 n = crate::fat32::read_file_chain(f, sec, name, bp, max);
             }
+            crate::ata::set_channel(0x1F0, false);
             *regs.add(14) = n as u64; // return value -> rax
             return;
         } else if rax == 2 {
