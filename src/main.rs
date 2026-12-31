@@ -199,6 +199,10 @@ unsafe fn pmm_init() {
     serial_write(" pages\r\n");
 }
 
+pub unsafe fn free_pages() -> u64 {
+    FREE_PAGES
+}
+
 pub unsafe fn alloc_page() -> u64 {
     let mut i = 0usize;
     while i < MAX_PAGES / 64 {
