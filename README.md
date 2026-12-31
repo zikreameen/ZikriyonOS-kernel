@@ -2,7 +2,14 @@
 
 ZikriyonOS ka apna kernel — **100% scratch**, koi Linux code nahi. Rust `no_std`.
 
-## Status: K6 (in progress) — keyboard + VGA text console
+## Status: K6 (in progress) — keyboard + VGA console (disabled, boot crash debug baaki)
+
+**Open issue**: `fb::clear()` (VGA 0xB8000 writes) ya serial mirror on karte hi kernel
+banner se pehle hang ho jata hai — isliye abhi `fb::clear()` aur mirror comment out hain
+(kernel boots, keyboard + threads chalte hain). Next: isi crash ko debug karna.
+`src/mouse.rs` bhi likha hua hai (IRQ12) par abhi wire nahi kiya.
+
+### VGA text console
 
 - `src/fb.rs`: VGA text console (0xB8000, 80x25, scroll, cursor), serial output mirror hota hai
 - `tools/test_fb.py`: QEMU `screendump` -> bright pixels count (1044) -> FB OK
