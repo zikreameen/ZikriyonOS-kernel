@@ -65,10 +65,8 @@ pub unsafe fn on_irq() {
     let dy = PKT[2] as i32 - if flags & 0x20 != 0 { 256 } else { 0 };
     MX += dx;
     MY -= dy;
-    if (flags & 0x07) != 0 {
-        serial_hex(MX as u64);
-        crate::serial_write(",");
-        serial_hex(MY as u64);
-        crate::serial_write("\r\n");
-    }
+    serial_hex(MX as u64);
+    crate::serial_write(",");
+    serial_hex(MY as u64);
+    crate::serial_write("\r\n");
 }

@@ -10,7 +10,7 @@ mod sched;
 mod usermode;
 mod kbd;
 mod fb;
-// mod mouse;
+mod mouse;
 
 const COM1: u16 = 0x3F8;
 
@@ -37,7 +37,7 @@ pub unsafe fn serial_putc(c: u8) {
 }
 pub fn serial_write(s: &str) {
     for &b in s.as_bytes() {
-        unsafe { serial_putc(b) }
+        unsafe { serial_putc(b); crate::fb::putc(b) }
     }
 }
 pub fn serial_hex(mut n: u64) {
@@ -201,8 +201,8 @@ unsafe fn enable_sse() {
 #[no_mangle]
 pub extern "C" fn kmain() -> ! {
     unsafe { serial_init() }
-    // unsafe { fb::clear() }
-    unsafe { enable_sse() }
+    unsafe { enable_sse() }   // SSE pehle: rustc ka vectorized loop (fb::clear) warna #UD deta hai
+    unsafe { fb::clear() }
     serial_write("\r\n");
     serial_write("Zikriyon Kernel 0.2.0 - ZIKOS\r\n");
     serial_write("boot: BIOS | long mode | identity paging 1 GiB\r\n");
@@ -279,6 +279,8 @@ pub extern "C" fn kmain() -> ! {
         }
         serial_write("\r\nK4: main done\r\n");
 
+        mouse::init();
+        serial_write("K6: PS/2 mouse IRQ12\r\n");
         // ---- K6: PS/2 keyboard ----
         kbd::init();
         serial_write("K6: PS/2 keyboard IRQ1 unmasked\r\n");

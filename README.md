@@ -2,7 +2,15 @@
 
 ZikriyonOS ka apna kernel — **100% scratch**, koi Linux code nahi. Rust `no_std`.
 
-## Status: K6 (in progress) — keyboard + VGA console (disabled, boot crash debug baaki)
+## Status: K6 DONE (keyboard + VGA console + mouse)
+
+**Boot hang ka reason mil gaya**: `fb::clear()` ka loop rustc ne SSE me vectorize kiya,
+aur `enable_sse()` usse baad me call hota tha -> #UD (exception 6) -> IDT bhi abhi set nahi
+tha -> triple fault. Fix: `enable_sse()` sabse pehle (serial_init ke baad).
+VGA text console ab ON: screendump me 18217 bright pixels. Mouse IRQ12 bhi kaam kar raha
+hai (mouse_move test: coords 0xFA,0xD8 -> 0xE6,0x1B0 -> 0x1D2,0x288).
+
+### Keyboard
 
 **Open issue**: `fb::clear()` (VGA 0xB8000 writes) ya serial mirror on karte hi kernel
 banner se pehle hang ho jata hai — isliye abhi `fb::clear()` aur mirror comment out hain

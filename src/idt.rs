@@ -227,6 +227,12 @@ pub extern "C" fn isr_dispatch(regs: *mut u64) {
             crate::sched::on_tick(TICKS);
             return;
         }
+        if vector == 44 {
+            crate::mouse::on_irq();
+            outb(0xA0, 0x20);
+            outb(0x20, 0x20);
+            return;
+        }
         if vector == 33 {
             crate::kbd::on_irq();
             outb(0x20, 0x20);
