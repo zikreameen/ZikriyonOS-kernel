@@ -39,9 +39,47 @@ pub unsafe fn serial_putc(c: u8) {
     while inb(COM1 + 5) & 0x20 == 0 {}
     outb(COM1, c);
 }
+static mut FB_ON: bool = false;
+static mut FB_CX: u32 = 24;
+static mut FB_CY: u32 = 100;
+
+/// Framebuffer console: ek char draw karo (8x16 glyph) + cursor advance.
+pub unsafe fn fb_putc(c: u8) {
+    if !FB_ON {
+        return; // framebuffer mapping se pehle mat likho
+    }
+    if c == b'\n' {
+        FB_CX = 24;
+        FB_CY += 16;
+        if FB_CY > 740 {
+            FB_CY = 100;
+        }
+        return;
+    }
+    if c == b'\r' || c < 0x20 {
+        return;
+    }
+    let mut buf = [0u8; 1];
+    buf[0] = c;
+    let s = core::str::from_utf8_unchecked(&buf[..1]);
+    fb_text_fb(FB_CX, FB_CY, s, 0x00181818, 0x00F5DDCB);
+    FB_CX += 8;
+    if FB_CX > 1000 {
+        FB_CX = 24;
+        FB_CY += 16;
+        if FB_CY > 740 {
+            FB_CY = 100;
+        }
+    }
+}
+
 pub fn serial_write(s: &str) {
     for &b in s.as_bytes() {
-        unsafe { serial_putc(b); crate::fb::putc(b) }
+        unsafe {
+            serial_putc(b);
+            crate::fb::putc(b);
+            fb_putc(b);
+        }
     }
 }
 pub fn serial_hex(mut n: u64) {
@@ -464,6 +502,7 @@ unsafe fn fb_gfx_test() {
     serial_write("\r\n");
     fb_text_fb(24, 24, "Zikriyon Kernel 0.2.0 - ZIKOS", 0x00FFFFFF, 0x00C06700);
     fb_text_fb(24, 60, "VBE 1024x768x32 framebuffer OK", 0x00181818, 0x00F8E8DC);
+    FB_ON = true;
     // 1024x768x32: top band cobalt, rest sky blue
     let p = addr as *mut u32;
     let _ = &p;
