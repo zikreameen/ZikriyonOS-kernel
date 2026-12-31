@@ -330,6 +330,9 @@ pub extern "C" fn kmain() -> ! {
         serial_hex(idt::ticks());
         serial_write("\r\n");
         // ---- K4: threads ----
+        serial_write("acpi rsdp=");
+        serial_hex(acpi_rsdp());
+        serial_write("\r\n");
         serial_write("K7: syscalls 1..=17, threads=");
         serial_hex(sched::thread_count());
         serial_write("\r\n");
@@ -537,6 +540,19 @@ unsafe fn fb_gfx_test() {
         }
         y += 1;
     }
+}
+
+/// ACPI RSDP search in low memory (0xE0000..0x100000, 16-byte aligned) -> physical address.
+pub unsafe fn acpi_rsdp() -> u64 {
+    let mut p = 0xE0000u64;
+    while p < 0x100000 {
+        let q = p as *const u8;
+        if *q == b'R' && *q.add(1) == b'S' && *q.add(2) == b'D' && *q.add(3) == b' ' && *q.add(4) == b'P' && *q.add(5) == b'T' && *q.add(6) == b'R' && *q.add(7) == b' ' {
+            return p;
+        }
+        p += 16;
+    }
+    0
 }
 
 /// ACPI/QEMU power off (PIIX4 0x604, Bochs 0xB004) + fallback keyboard reset.
