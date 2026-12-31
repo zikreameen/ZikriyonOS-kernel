@@ -369,6 +369,7 @@ pub extern "C" fn kmain() -> ! {
                     serial_hex(ep);
                     serial_write("\r\n");
                     ELF_ENTRY = ep;
+                    fat32::FAT_INFO = Some(fat32::Fat { bytes_per_sec: f.bytes_per_sec, sec_per_cluster: f.sec_per_cluster, data_start: f.data_start, root_cluster: f.root_cluster, fat_start: f.fat_start });
                     serial_write("K6: root entries=");
                     serial_hex(n as u64);
                     serial_write("\r\n");

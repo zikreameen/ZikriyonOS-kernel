@@ -22,6 +22,9 @@ fn rd32(b: *const u8, o: usize) -> u32 {
     }
 }
 
+pub static mut FAT_INFO: Option<Fat> = None;
+pub static mut FAT_SEC: [u8; 512] = [0; 512];
+
 pub unsafe fn mount(sec: *mut u8) -> Option<Fat> {
     if !ata::read_sector48(0, sec) {
         return None;

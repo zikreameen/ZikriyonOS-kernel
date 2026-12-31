@@ -152,6 +152,27 @@ pub extern "C" fn syscall_dispatch(regs: *mut u64) {
                 crate::serial_putc(*p.add(i));
                 i += 1;
             }
+        } else if rax == 3 {
+            // sys_read(name_ptr, name_len, buf, max) -> bytes
+            let np = *regs.add(9) as *const u8;
+            let nl = *regs.add(10) as usize;
+            let bp = *regs.add(11) as *mut u8;
+            let max = *regs.add(5) as usize; // r10
+            let mut nm = [0u8; 16];
+            let mut i = 0usize;
+            while i < nl && i < 15 {
+                nm[i] = *np.add(i);
+                i += 1;
+            }
+            let name = core::str::from_utf8_unchecked(&nm[..i]);
+            let mut n = 0u32;
+            let fp = core::ptr::addr_of!(crate::fat32::FAT_INFO);
+            if let Some(f) = &*fp {
+                let sec = core::ptr::addr_of_mut!(crate::fat32::FAT_SEC) as *mut u8;
+                n = crate::fat32::read_file_chain(f, sec, name, bp, max);
+            }
+            *regs.add(14) = n as u64; // return value -> rax
+            return;
         } else if rax == 2 {
             serial_write("\r\nK5: sys_exit from ring 3 ok\r\n");
             core::arch::asm!("sti"); // keyboard/timer IRQs chalu rahein
