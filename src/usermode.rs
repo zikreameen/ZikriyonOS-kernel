@@ -199,6 +199,14 @@ fn valid_user_ptr(p: u64, len: u64) -> bool {
 pub extern "C" fn syscall_dispatch(regs: *mut u64) {
     unsafe {
         let rax = *regs.add(14);
+        // fast reject: valid syscall numbers 1..=9
+        if rax == 0 || rax > 9 {
+            serial_write("syscall: unknown ");
+            serial_hex(rax);
+            serial_write("\r\n");
+            *regs.add(14) = u64::MAX;
+            return;
+        }
         if rax == 1 {
             // sys_write(buf, len)
             let p = *regs.add(9) as *const u8;   // rdi
