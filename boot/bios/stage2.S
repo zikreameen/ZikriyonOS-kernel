@@ -1,0 +1,88 @@
+# Zikriyon Kernel — stage2: real mode -> protected mode -> long mode, jump to kernel
+.code16
+.intel_syntax noprefix
+.global _start
+_start:
+    cli
+    # A20 on (fast A20)
+    in al, 0x92
+    or al, 2
+    out 0x92, al
+    # load kernel from disk: LBA 65, 128 sectors (64 KB) -> 0x8000:0x0000
+    mov si, offset kdap
+    mov ah, 0x42
+    mov dl, [0x7C00]        # boot drive saved by stage1
+    int 0x13
+    jc fail
+    # enable PAE
+    mov eax, 0x80000001
+    cpuid
+    test edx, 0x20000000
+    jz fail
+    mov eax, cr4
+    or eax, 0x20
+    mov cr4, eax
+    # page tables: PML4=0x1000, PDPT=0x2000, PD=0x3000 (1 GB identity, 2 MB pages)
+    mov edi, 0x1000
+    mov ecx, 0x3000
+    xor eax, eax
+    rep stosd
+    mov dword ptr [0x1000], 0x2003
+    mov dword ptr [0x2000], 0x3003
+    mov ecx, 0
+    mov eax, 0x83
+1:  mov [0x3000 + ecx*8], eax
+    mov dword ptr [0x3000 + ecx*8 + 4], 0
+    add eax, 0x200000
+    inc ecx
+    cmp ecx, 512
+    jne 1b
+    mov eax, 0x1000
+    mov cr3, eax
+    # long mode enable
+    mov ecx, 0xC0000080
+    rdmsr
+    or eax, 0x100
+    wrmsr
+    # protected mode + paging
+    mov eax, cr0
+    or eax, 0x80000001
+    mov cr0, eax
+    lgdt [gdt_desc]
+    .byte 0xEA
+    .long pm64
+    .word 0x08
+fail:
+    hlt
+    jmp fail
+
+.code64
+pm64:
+    mov ax, 0x10
+    mov ds, ax
+    mov es, ax
+    mov ss, ax
+    mov esp, 0x90000
+    # copy kernel from 0x80000 to 0x100000 (64 KB = 8192 dwords)
+    mov esi, 0x80000
+    mov edi, 0x100000
+    mov ecx, 8192
+    rep movsd
+    mov rax, 0x100000
+    jmp rax
+
+.align 4
+kdap:
+    .byte 16, 0
+    .word 128           # sectors
+    .word 0x0000
+    .word 0x8000        # 0x80000
+    .quad 65
+.align 8
+gdt:
+    .quad 0
+    .quad 0x00AF9A000000FFFF    # 0x08: 64-bit code
+    .quad 0x00CF92000000FFFF    # 0x10: data
+gdt_desc:
+    .word gdt_desc - gdt - 1
+    .long gdt
