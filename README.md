@@ -2,7 +2,12 @@
 
 ZikriyonOS ka apna kernel — **100% scratch**, koi Linux code nahi. Rust `no_std`.
 
-## Status: K6 (in progress) — PS/2 keyboard driver
+## Status: K6 (in progress) — keyboard + VGA text console
+
+- `src/fb.rs`: VGA text console (0xB8000, 80x25, scroll, cursor), serial output mirror hota hai
+- `tools/test_fb.py`: QEMU `screendump` -> bright pixels count (1044) -> FB OK
+
+### PS/2 keyboard driver
 
 - `src/kbd.rs`: IRQ1 (vector 33) handler, scancode set 1 -> ASCII, Shift support,
   master PIC me IRQ1 unmask

@@ -9,6 +9,7 @@ mod idt;
 mod sched;
 mod usermode;
 mod kbd;
+mod fb;
 
 const COM1: u16 = 0x3F8;
 
@@ -35,7 +36,7 @@ pub unsafe fn serial_putc(c: u8) {
 }
 pub fn serial_write(s: &str) {
     for &b in s.as_bytes() {
-        unsafe { serial_putc(b) }
+        unsafe { serial_putc(b); crate::fb::putc(b) }
     }
 }
 pub fn serial_hex(mut n: u64) {
@@ -199,6 +200,7 @@ unsafe fn enable_sse() {
 #[no_mangle]
 pub extern "C" fn kmain() -> ! {
     unsafe { serial_init() }
+    unsafe { fb::clear() }
     unsafe { enable_sse() }
     serial_write("\r\n");
     serial_write("Zikriyon Kernel 0.2.0 - ZIKOS\r\n");
