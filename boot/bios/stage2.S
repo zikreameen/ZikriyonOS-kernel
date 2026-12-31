@@ -41,6 +41,23 @@ _start:
     mov eax, dword ptr [0x5228]     # PhysBasePtr
     mov dword ptr [0x4FF8], eax
 
+    # VGA 8x16 font -> copy 4096 bytes to 0x5400 (int 10h 1130, BH=3)
+    mov ax, 0x1130
+    mov bh, 0x03
+    int 0x10
+    push ds
+    push es
+    mov ax, es
+    mov ds, ax
+    mov si, bp
+    xor ax, ax
+    mov es, ax
+    mov di, 0x5400
+    mov cx, 2048
+    rep movsw
+    pop es
+    pop ds
+
     # E820 memory map -> entries at 0x5000 (24 bytes each), count at 0x4FFC
     mov dword ptr [0x4FFC], 0
     mov di, 0x5000

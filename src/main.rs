@@ -462,6 +462,8 @@ unsafe fn fb_gfx_test() {
     serial_write(" pdi=");
     serial_hex(pdi as u64);
     serial_write("\r\n");
+    fb_text_fb(24, 24, "Zikriyon Kernel 0.2.0 - ZIKOS", 0x00FFFFFF, 0x00C06700);
+    fb_text_fb(24, 60, "VBE 1024x768x32 framebuffer OK", 0x00181818, 0x00F8E8DC);
     // 1024x768x32: top band cobalt, rest sky blue
     let p = addr as *mut u32;
     let _ = &p;
@@ -474,6 +476,35 @@ unsafe fn fb_gfx_test() {
             x += 1;
         }
         y += 1;
+    }
+}
+
+/// Framebuffer text: 8x16 glyphs (VGA font copied by stage2 to 0x5400).
+pub unsafe fn fb_text_fb(x0: u32, y0: u32, s: &str, fg: u32, bg: u32) {
+    let addr = *(0x4FF8 as *const u32) as u64;
+    if addr == 0 {
+        return;
+    }
+    let fb = addr as *mut u32;
+    let font = 0x5400 as *const u8;
+    let mut cx = x0;
+    for &ch in s.as_bytes() {
+        let mut row = 0u32;
+        while row < 16 {
+            let bits = *font.add(ch as usize * 16 + row as usize);
+            let mut col = 0u32;
+            while col < 8 {
+                let on = (bits >> (7 - col)) & 1 != 0;
+                let px = cx + col;
+                let py = y0 + row;
+                if px < 1024 && py < 768 {
+                    *fb.add((py * 1024 + px) as usize) = if on { fg } else { bg };
+                }
+                col += 1;
+            }
+            row += 1;
+        }
+        cx += 8;
     }
 }
 
