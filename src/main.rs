@@ -332,6 +332,8 @@ pub extern "C" fn kmain() -> ! {
         // ---- K4: threads ----
         serial_write("acpi rsdp=");
         serial_hex(acpi_rsdp());
+        serial_write(" pm1a=");
+        serial_hex(acpi_pm1a() as u64);
         serial_write("\r\n");
         serial_write("K7: syscalls 1..=17, threads=");
         serial_hex(sched::thread_count());
@@ -555,6 +557,33 @@ pub unsafe fn acpi_rsdp() -> u64 {
     0
 }
 
+/// RSDP -> RSDT -> FADT: PM1a control block port (ACPI shutdown ke liye).
+pub unsafe fn acpi_pm1a() -> u16 {
+    let rsdp = acpi_rsdp();
+    if rsdp == 0 {
+        return 0;
+    }
+    let r = rsdp as *const u8;
+    let rsdt = *(r.add(16) as *const u32) as u64; // rsdt physical address
+    if rsdt == 0 {
+        return 0;
+    }
+    let t = rsdt as *const u8;
+    let len = *(t.add(4) as *const u32) as usize;
+    let mut i = 36usize;
+    while i + 4 <= len && i < 1024 {
+        let ent = *(t.add(i) as *const u32) as u64;
+        if ent != 0 {
+            let h = ent as *const u8;
+            if *h == b'F' && *h.add(1) == b'A' && *h.add(2) == b'C' && *h.add(3) == b'P' {
+                return *(h.add(64) as *const u32) as u16; // PM1a_CNT_BLK
+            }
+        }
+        i += 4;
+    }
+    0
+}
+
 /// ACPI/QEMU power off (PIIX4 0x604, Bochs 0xB004) + fallback keyboard reset.
 pub unsafe fn reboot() -> ! {
     core::arch::asm!("out dx, al", in("dx") 0x64u16, in("al") 0xFEu8, options(nomem, nostack));
@@ -562,6 +591,11 @@ pub unsafe fn reboot() -> ! {
 }
 
 pub unsafe fn power_off() -> ! {
+    // ACPI PM1a control block (RSDT/FADT se) — SLP_TYP=0 (S5) + SLP_EN
+    let pm1a = acpi_pm1a();
+    if pm1a != 0 {
+        core::arch::asm!("out dx, ax", in("dx") pm1a, in("ax") 0x2000u16, options(nomem, nostack));
+    }
     core::arch::asm!("out dx, ax", in("dx") 0x604u16, in("ax") 0x2000u16, options(nomem, nostack));
     core::arch::asm!("out dx, ax", in("dx") 0xB004u16, in("ax") 0x2000u16, options(nomem, nostack));
     core::arch::asm!("out dx, al", in("dx") 0x64u16, in("al") 0xFEu8, options(nomem, nostack));
