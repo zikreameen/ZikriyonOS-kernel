@@ -286,6 +286,12 @@ pub extern "C" fn syscall_dispatch(regs: *mut u64) {
             serial_write("\r\nK5: sys_exit from ring 3 ok\r\n");
             core::arch::asm!("sti"); // keyboard/timer IRQs chalu rahein
             loop { core::arch::asm!("hlt") }
+        } else {
+            // unknown syscall -> -1 (ENOSYS), userland ko safe error
+            serial_write("syscall: unknown ");
+            serial_hex(rax);
+            serial_write("\r\n");
+            *regs.add(14) = u64::MAX;
         }
         let _ = serial_hex;
     }
