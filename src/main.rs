@@ -11,6 +11,7 @@ mod usermode;
 mod kbd;
 mod fb;
 mod mouse;
+mod ata;
 
 const COM1: u16 = 0x3F8;
 
@@ -284,6 +285,24 @@ pub extern "C" fn kmain() -> ! {
         // ---- K6: PS/2 keyboard ----
         kbd::init();
         serial_write("K6: PS/2 keyboard IRQ1 unmasked\r\n");
+
+        // ---- K6: ATA PIO read test (boot disk, sector 0) ----
+        {
+            let buf = kmalloc(512, 16) as *mut u8;
+            ata::set_slave(false);
+            if ata::read_sector(0, buf) {
+                serial_write("K6: ATA sector 0 = ");
+                let mut i = 0usize;
+                while i < 8 {
+                    serial_hex(*buf.add(i) as u64);
+                    serial_write(" ");
+                    i += 1;
+                }
+                serial_write("\r\n");
+            } else {
+                serial_write("K6: ATA read FAIL\r\n");
+            }
+        }
 
         // ---- K5: ring 3 + int 0x80 ----
         usermode::init();

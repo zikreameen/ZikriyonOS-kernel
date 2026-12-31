@@ -2,7 +2,13 @@
 
 ZikriyonOS ka apna kernel — **100% scratch**, koi Linux code nahi. Rust `no_std`.
 
-## Status: K6 DONE (keyboard + VGA console + mouse)
+## Status: K6 DONE + ATA PIO
+
+- `src/ata.rs`: ATA PIO LBA28 sector read (primary master/slave), 256-word reads
+- test: boot disk sector 0 read -> `0xFA 0x31 0xC0 0x8E 0xD8 ...` (stage1 ke pehle bytes)
+- baki: FAT32 parse (python se FAT32 image bana ke test)
+
+### keyboard + VGA console + mouse
 
 **Boot hang ka reason mil gaya**: `fb::clear()` ka loop rustc ne SSE me vectorize kiya,
 aur `enable_sse()` usse baad me call hota tha -> #UD (exception 6) -> IDT bhi abhi set nahi
