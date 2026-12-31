@@ -333,7 +333,11 @@ pub extern "C" fn kmain() -> ! {
                     serial_hex(n as u64);
                     serial_write("\r\n");
                 }
-                None => serial_write("K6: FAT32 mount FAIL\r\n"),
+                None => {
+                    serial_write("K6: FAT32 mount FAIL last_st=");
+                    serial_hex(ata::LAST_ST as u64);
+                    serial_write("\r\n");
+                }
             }
             ata::set_channel(0x1F0, false);
         }
