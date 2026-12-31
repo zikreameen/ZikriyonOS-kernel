@@ -2,7 +2,13 @@
 
 ZikriyonOS ka apna kernel — **100% scratch**, koi Linux code nahi. Rust `no_std`.
 
-## Status: K7 — VBE graphics WORKS (1024x768x32)
+## Status: K7 — hardening + framebuffer
+
+- CR0.WP = 1 (supervisor writes to read-only pages blocked)
+- syscall user-pointer validation (0x400000..0x80000000, len <= 64 KiB, overflow-safe)
+- PD entry index off-by-one fix (k*8 double count) -> second 2 MiB fb page (0xFD200000) mapped
+
+### VBE graphics WORKS (1024x768x32)
 
 - screendump: 1024x768 PPM (2,359,296 bytes), top band RGB(192,103,0) = cobalt,
   body RGB(245,221,203) = sky -> framebuffer draw visible

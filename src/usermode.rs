@@ -189,6 +189,11 @@ unsafe fn do_open(name: &str) -> u64 {
     u64::MAX
 }
 
+/// User-space pointer validation (0x400000..0x80000000, len <= 64 KiB, overflow-safe).
+fn valid_user_ptr(p: u64, len: u64) -> bool {
+    p >= 0x400000 && p < 0x8000_0000 && len <= 0x10000 && p.checked_add(len).map_or(false, |e| e < 0x8000_0000)
+}
+
 #[no_mangle]
 pub extern "C" fn syscall_dispatch(regs: *mut u64) {
     unsafe {
@@ -246,10 +251,18 @@ pub extern "C" fn syscall_dispatch(regs: *mut u64) {
             return;
         } else if rax == 3 {
             // sys_read(name_ptr, name_len, buf, max) -> bytes
-            let np = *regs.add(9) as *const u8;
-            let nl = *regs.add(10) as usize;
-            let bp = *regs.add(11) as *mut u8;
-            let max = *regs.add(5) as usize; // r10
+            let np = *regs.add(9);
+            let nl = *regs.add(10);
+            let bp = *regs.add(11);
+            let max = *regs.add(5);
+            if !valid_user_ptr(np, nl) || !valid_user_ptr(bp, max) {
+                *regs.add(14) = 0;
+                return;
+            }
+            let np = np as *const u8;
+            let nl = nl as usize;
+            let bp = bp as *mut u8;
+            let max = max as usize;
             let mut nm = [0u8; 16];
             let mut i = 0usize;
             while i < nl && i < 15 {
