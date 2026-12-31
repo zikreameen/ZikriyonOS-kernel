@@ -94,10 +94,10 @@ pm64:
     mov es, ax
     mov ss, ax
     mov esp, 0x90000
-    # copy kernel from 0x80000 to 0x100000 (64 KB = 8192 dwords)
+    # copy kernel from 0x80000 to 0x100000 (64 KB = 16384 dwords)
     mov esi, 0x80000
     mov edi, 0x100000
-    mov ecx, 8192
+    mov ecx, 16384
     rep movsd
     mov dx, 0x3F8
     mov al, 'K'

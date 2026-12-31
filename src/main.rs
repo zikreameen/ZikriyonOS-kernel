@@ -33,6 +33,23 @@ fn serial_write(s: &str) {
         unsafe { serial_putc(b) }
     }
 }
+fn serial_hex(mut n: u64) {
+    let hex = b"0123456789ABCDEF";
+    let hp = hex.as_ptr();
+    serial_write("0x");
+    let mut shift = 60i32;
+    let mut started = false;
+    while shift >= 0 {
+        let d = ((n >> shift) & 0xF) as usize;
+        if d != 0 || started || shift == 0 {
+            started = true;
+            unsafe { serial_putc(*hp.add(d)) }
+        }
+        shift -= 4;
+    }
+    let _ = &mut n;
+}
+
 fn serial_num(mut n: u64) {
     let mut buf = [0u8; 20];
     let p = buf.as_mut_ptr();
@@ -109,7 +126,7 @@ unsafe fn pmm_init() {
     let raw = *(0x4FFC as *const u32) as u64;
     let count = if raw > 32 { 32 } else { raw as usize };
     serial_write("E820 entries: ");
-    if raw == 0 { serial_write("zero"); } else if raw > 32 { serial_write("big"); } else { serial_write("small"); }
+    serial_hex(raw);
     serial_write(" ");
     serial_write("\r\n");
     let base = 0x5000 as *const E820Entry;
@@ -123,11 +140,10 @@ unsafe fn pmm_init() {
     }
     // kernel (1 MiB..), bootloader, E820 buffer, low 1 MiB: reserved
     pmm_mark_used(0, 0x100000);
-    pmm_mark_used(0x100000, 0x40000); // kernel + heap (256 KiB)
+    pmm_mark_used(0x100000, 0x100000); // kernel + heap (1 MiB)
     serial_write("free pages: ");
-    let fp = FREE_PAGES;
-    if fp == 0 { serial_write("z"); } else if fp > 1000000 { serial_write("huge"); } else { serial_write("n"); }
-    serial_write("\r\n");
+    serial_hex(FREE_PAGES);
+    serial_write(" pages\r\n");
 }
 
 unsafe fn alloc_page() -> u64 {
@@ -177,7 +193,11 @@ pub extern "C" fn kmain() -> ! {
         let p2 = alloc_page();
         let p3 = alloc_page();
         serial_write("alloc: ");
-        if p1 == 0 { serial_write("zero"); } else { serial_write("nonzero"); }
+        serial_hex(p1);
+        serial_write(" ");
+        serial_hex(p2);
+        serial_write(" ");
+        serial_hex(p3);
         serial_write("\r\n");
         if p1 != 0 && p2 != 0 && p3 != 0 {
             *(p1 as *mut u64) = 0x5A5A_1234_DEAD_BEEF;
@@ -191,9 +211,12 @@ pub extern "C" fn kmain() -> ! {
             serial_write("\r\n");
         }
         // heap test
+        serial_write("heap_cur: ");
+        serial_hex(HEAP_CUR);
+        serial_write("\r\n");
         let h = kmalloc(64, 16);
         serial_write("kmalloc(64): ");
-        serial_num(h);
+        serial_hex(h);
         serial_write("\r\n");
         if h != 0 {
             *(h as *mut u32) = 0xC0FFEE;

@@ -2,13 +2,26 @@
 
 ZikriyonOS ka apna kernel — **100% scratch**, koi Linux code nahi. Rust `no_std`.
 
-## Status: K2 in progress — E820 + bitmap PMM + bump heap
+## Status: K2 DONE — memory (E820 + bitmap PMM + bump heap)
 
-K2 me: stage2 E820 map collect karta hai (entries 0x5000, count 0x4FFC), kernel
-bitmap PMM (1 GiB / 4 KiB pages) + bump heap (0x140000..0x200000).
-Boot test: E820 entries read, alloc_page 3 pages, page write/read ok, kmalloc ok.
-**Open issue**: runtime `serial_num(value)` pe kernel hang ho jata hai (constant args
-theek chalte hain) — next step isi ko fix karna.
+- stage2 E820 map collect karta hai (entries @0x5000, count @0x4FFC)
+- kernel: bitmap PMM (1 GiB / 4 KiB pages), `alloc_page()`, `pmm_mark_free/used`
+- bump heap 0x140000..0x200000, `kmalloc(size, align)`
+- serial output: hex printer (shift-based; decimal `n /= 10` path hang kar raha tha)
+- fixes: stage2 kernel copy 32KB -> 64KB (`.data` ka hissa cut ho raha tha -> HEAP_CUR 0)
+
+```
+Zikriyon Kernel 0.2.0 - ZIKOS
+boot: BIOS | long mode | identity paging 1 GiB
+E820 entries: 0x7
+free pages: 0x7DE0 pages
+alloc: 0x200000 0x201000 0x202000
+page write/read: ok
+heap_cur: 0x140000
+kmalloc(64): 0x140000
+heap write: ok
+K2: memory ok
+```
 
 ## K1 DONE — boot -> long mode -> serial banner
 
