@@ -208,6 +208,13 @@ pub extern "C" fn syscall_dispatch(regs: *mut u64) {
             return;
         }
         if rax == 1 {
+            // sys_write(buf, len) — user pointer validate karo (kernel memory leak se bachav)
+            let p0 = *regs.add(9);
+            let n0 = *regs.add(10);
+            if !valid_user_ptr(p0, n0) {
+                *regs.add(14) = 0;
+                return;
+            }
             // sys_write(buf, len)
             let p = *regs.add(9) as *const u8;   // rdi
             let n = *regs.add(10);                // rsi
