@@ -200,7 +200,7 @@ pub extern "C" fn syscall_dispatch(regs: *mut u64) {
     unsafe {
         let rax = *regs.add(14);
         // fast reject: valid syscall numbers 1..=9
-        if rax == 0 || rax > 16 {
+        if rax == 0 || rax > 17 {
             serial_write("syscall: unknown ");
             serial_hex(rax);
             serial_write("\r\n");
@@ -226,6 +226,20 @@ pub extern "C" fn syscall_dispatch(regs: *mut u64) {
         } else if rax == 6 {
             // sys_kbd_read() -> next char (0 = none)
             *regs.add(14) = crate::kbd::pop() as u64;
+            return;
+        } else if rax == 17 {
+            // sys_rtc() -> seconds since midnight (CMOS RTC, BCD -> binary)
+            unsafe fn cmos(reg: u8) -> u8 {
+                core::arch::asm!("out dx, al", in("dx") 0x70u16, in("al") reg, options(nomem, nostack));
+                let v: u8;
+                core::arch::asm!("in al, dx", out("al") v, in("dx") 0x71u16, options(nomem, nostack));
+                v
+            }
+            let bcd = |v: u8| -> u64 { ((v >> 4) * 10 + (v & 0xF)) as u64 };
+            let s = bcd(cmos(0x00));
+            let m = bcd(cmos(0x02));
+            let h = bcd(cmos(0x04));
+            *regs.add(14) = h * 3600 + m * 60 + s;
             return;
         } else if rax == 16 {
             // sys_close(fd)
