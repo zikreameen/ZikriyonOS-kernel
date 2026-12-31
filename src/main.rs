@@ -537,6 +537,11 @@ unsafe fn fb_gfx_test() {
 }
 
 /// ACPI/QEMU power off (PIIX4 0x604, Bochs 0xB004) + fallback keyboard reset.
+pub unsafe fn reboot() -> ! {
+    core::arch::asm!("out dx, al", in("dx") 0x64u16, in("al") 0xFEu8, options(nomem, nostack));
+    loop { core::arch::asm!("hlt") }
+}
+
 pub unsafe fn power_off() -> ! {
     core::arch::asm!("out dx, ax", in("dx") 0x604u16, in("ax") 0x2000u16, options(nomem, nostack));
     core::arch::asm!("out dx, ax", in("dx") 0xB004u16, in("ax") 0x2000u16, options(nomem, nostack));
