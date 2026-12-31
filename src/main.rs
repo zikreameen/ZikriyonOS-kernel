@@ -44,6 +44,10 @@ static mut FB_CX: u32 = 24;
 static mut FB_CY: u32 = 100;
 
 /// Framebuffer console: ek char draw karo (8x16 glyph) + cursor advance.
+pub fn fb_disable() {
+    unsafe { FB_ON = false; }
+}
+
 pub unsafe fn fb_putc(c: u8) {
     if !FB_ON {
         return; // framebuffer mapping se pehle mat likho
@@ -78,7 +82,7 @@ pub fn serial_write(s: &str) {
         unsafe {
             serial_putc(b);
             crate::fb::putc(b);
-            // fb_putc(b) — fb console abhi disabled (fb_text_fb #PF deta hai)
+            fb_putc(b);
         }
     }
 }
@@ -244,6 +248,12 @@ unsafe fn enable_sse() {
     core::arch::asm!("rdmsr", in("ecx") 0xC0000080u32, out("eax") lo, out("edx") hi);
     lo |= 1 << 11;
     core::arch::asm!("wrmsr", in("ecx") 0xC0000080u32, in("eax") lo, in("edx") hi);
+    let mut l2: u32;
+    let mut h2: u32;
+    core::arch::asm!("rdmsr", in("ecx") 0xC0000080u32, out("eax") l2, out("edx") h2);
+    serial_write("efer=");
+    serial_hex(l2 as u64);
+    serial_write("\r\n");
     // CR0.WP = 1: supervisor bhi read-only pages me write nahi kar sakta
     let mut c0: u64;
     core::arch::asm!("mov {}, cr0", out(reg) c0);
@@ -444,6 +454,10 @@ pub extern "C" fn kmain() -> ! {
     }
 }
 
+#[repr(align(4096))]
+struct Align4k([u64; 512]);
+static mut FB_PD: Align4k = Align4k([0; 512]);
+
 unsafe fn fb_gfx_test() {
     let r1 = *(0x4FF0 as *const u16) as u64;
     let r2 = *(0x4FF2 as *const u16) as u64;
@@ -463,8 +477,8 @@ unsafe fn fb_gfx_test() {
     serial_hex(addr);
     serial_write("\r\n");
     // framebuffer ko page tables me map karo (PDPT[3] -> naya PD, 2 MiB pages)
-    let pd = alloc_page();
-    // naya PD page zero karo (warna garbage entries -> random mappings)
+    // PD ke liye static array (PMM page reuse se clobber ho raha tha)
+    let pd = core::ptr::addr_of_mut!(FB_PD.0) as u64;
     let mut z = 0usize;
     while z < 512 {
         *((pd as *mut u64).add(z)) = 0;

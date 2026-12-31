@@ -199,6 +199,7 @@ pub extern "C" fn isr_dispatch(regs: *mut u64) {
     unsafe {
         let vector = *regs.add(15);
         if vector < 32 {
+            crate::fb_disable();
             serial_write("\r\n!! EXCEPTION ");
             serial_hex(vector);
             serial_write(" err=");
@@ -211,6 +212,15 @@ pub extern "C" fn isr_dispatch(regs: *mut u64) {
                 core::arch::asm!("mov {}, cr2", out(reg) cr2);
                 serial_write("page fault addr=");
                 serial_hex(cr2);
+                serial_write("\r\n");
+                let pdpt3 = *(0x2000 as *const u64).add(3);
+                serial_write("pdpt3=");
+                serial_hex(pdpt3);
+                let pdv = (pdpt3 & !0xFFF) as *const u64;
+                serial_write(" pde488=");
+                serial_hex(*pdv.add(488));
+                serial_write(" pde489=");
+                serial_hex(*pdv.add(489));
                 serial_write("\r\n");
             }
             serial_write("Zikriyon Kernel PANIC\r\n");
