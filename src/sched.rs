@@ -88,6 +88,10 @@ pub unsafe fn schedule() {
     ctx_switch(prev_ptr, next_rsp);
 }
 
+pub fn thread_count() -> u64 {
+    unsafe { NUM as u64 }
+}
+
 pub fn current_id() -> u64 {
     unsafe { THREADS[CURRENT].id }
 }
