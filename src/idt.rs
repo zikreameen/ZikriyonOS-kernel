@@ -224,6 +224,7 @@ pub extern "C" fn isr_dispatch(regs: *mut u64) {
                 serial_hex(TICKS);
                 serial_write("\r\n");
             }
+            crate::sched::on_tick(TICKS);
             return;
         }
         if vector >= 32 && vector < 48 {

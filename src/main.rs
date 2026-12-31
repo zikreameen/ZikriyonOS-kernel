@@ -6,6 +6,7 @@
 use core::panic::PanicInfo;
 
 mod idt;
+mod sched;
 
 const COM1: u16 = 0x3F8;
 
@@ -148,7 +149,7 @@ unsafe fn pmm_init() {
     serial_write(" pages\r\n");
 }
 
-unsafe fn alloc_page() -> u64 {
+pub unsafe fn alloc_page() -> u64 {
     let mut i = 0usize;
     while i < MAX_PAGES / 64 {
         let p = bm_ptr(i * 64);
@@ -181,9 +182,22 @@ unsafe fn kmalloc(size: u64, align: u64) -> u64 {
     a
 }
 
+unsafe fn enable_sse() {
+    let mut cr0: u64;
+    core::arch::asm!("mov {}, cr0", out(reg) cr0);
+    cr0 &= !(1u64 << 2); // clear EM
+    cr0 |= 1u64 << 1; // set MP
+    core::arch::asm!("mov cr0, {}", in(reg) cr0);
+    let mut cr4: u64;
+    core::arch::asm!("mov {}, cr4", out(reg) cr4);
+    cr4 |= (1u64 << 9) | (1u64 << 10); // OSFXSR | OSXMMEXCPT
+    core::arch::asm!("mov cr4, {}", in(reg) cr4);
+}
+
 #[no_mangle]
 pub extern "C" fn kmain() -> ! {
     unsafe { serial_init() }
+    unsafe { enable_sse() }
     serial_write("\r\n");
     serial_write("Zikriyon Kernel 0.2.0 - ZIKOS\r\n");
     serial_write("boot: BIOS | long mode | identity paging 1 GiB\r\n");
@@ -239,9 +253,26 @@ pub extern "C" fn kmain() -> ! {
         serial_write("K3: timer ticks ok = ");
         serial_hex(idt::ticks());
         serial_write("\r\n");
-        serial_write("K3: test exception (int3)\r\n");
-        core::arch::asm!("int3");
-        serial_write("K3: unreachable\r\n");
+        // ---- K4: threads ----
+        serial_write("K4: spawning threads\r\n");
+        let a = sched::spawn(thread_a as u64, 1);
+        let b = sched::spawn(thread_b as u64, 2);
+        serial_write("thread idx a=");
+        serial_hex(a as u64);
+        serial_write(" b=");
+        serial_hex(b as u64);
+        serial_write("\r\n");
+        let mut n = 0u64;
+        while n < 40 {
+            serial_write("M");
+            n += 1;
+            let mut k = 0u64;
+            while k < 2000000 {
+                core::arch::asm!("nop");
+                k += 1;
+            }
+        }
+        serial_write("\r\nK4: main done\r\n");
     }
     loop {
         unsafe { core::arch::asm!("hlt") }
@@ -253,6 +284,32 @@ pub extern "C" fn zikos_panic_stub() -> ! {
     unsafe { outb(COM1, b'P') }
     serial_write("Zikriyon Kernel PANIC (stub)\r\n");
     loop {
+        unsafe { core::arch::asm!("hlt") }
+    }
+}
+
+extern "C" fn thread_a() -> ! {
+    unsafe { core::arch::asm!("sti") }
+    loop {
+        serial_write("A");
+        let mut k = 0u64;
+        while k < 2000000 {
+            unsafe { core::arch::asm!("nop") }
+            k += 1;
+        }
+        unsafe { core::arch::asm!("hlt") }
+    }
+}
+
+extern "C" fn thread_b() -> ! {
+    unsafe { core::arch::asm!("sti") }
+    loop {
+        serial_write("B");
+        let mut k = 0u64;
+        while k < 2000000 {
+            unsafe { core::arch::asm!("nop") }
+            k += 1;
+        }
         unsafe { core::arch::asm!("hlt") }
     }
 }

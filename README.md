@@ -2,7 +2,17 @@
 
 ZikriyonOS ka apna kernel — **100% scratch**, koi Linux code nahi. Rust `no_std`.
 
-## Status: K3 DONE — IDT + exceptions + PIC + PIT timer
+## Status: K4 DONE — kernel threads + round-robin scheduler
+
+- `src/sched.rs`: `Thread { rsp, id, state }`, 4 slots, `spawn(entry, id)` (stack PMM page se,
+  fake frame: r15..rbx + ret address), `schedule()` (round-robin), `ctx_switch(prev_rsp_ptr, next_rsp)`
+  asm (push rbx/rbp/r12-r15 -> swap rsp -> pop -> ret)
+- timer IRQ0 se preempt: har 10 tick pe `sched::on_tick(TICKS)`
+- SSE enable (CR0.EM clear, CR4.OSFXSR|OSXMMEXCPT) — warna rustc ka `xorps` #UD deta tha
+- test: thread A/B print karte hain, timer se alternate hote hain:
+  `AAAAAAAAAABBBBBBBBBBAAAAAAAAAA...`
+
+## K3 DONE — IDT + exceptions + PIC + PIT timer
 
 - `src/idt.rs`: IDT (256 entries), 48 ISR stubs (asm, AT&T syntax via `.att_syntax prefix`),
   exception handler (vector, err, rip, CR2 for #PF), PIC 8259 remap (32..47), PIT 100 Hz
