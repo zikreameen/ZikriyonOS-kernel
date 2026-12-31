@@ -8,6 +8,7 @@ use core::panic::PanicInfo;
 mod idt;
 mod sched;
 mod usermode;
+mod kbd;
 
 const COM1: u16 = 0x3F8;
 
@@ -274,6 +275,10 @@ pub extern "C" fn kmain() -> ! {
             }
         }
         serial_write("\r\nK4: main done\r\n");
+
+        // ---- K6: PS/2 keyboard ----
+        kbd::init();
+        serial_write("K6: PS/2 keyboard IRQ1 unmasked\r\n");
 
         // ---- K5: ring 3 + int 0x80 ----
         usermode::init();

@@ -2,7 +2,15 @@
 
 ZikriyonOS ka apna kernel — **100% scratch**, koi Linux code nahi. Rust `no_std`.
 
-## Status: K5 DONE — ring 3 + int 0x80 syscalls
+## Status: K6 (in progress) — PS/2 keyboard driver
+
+- `src/kbd.rs`: IRQ1 (vector 33) handler, scancode set 1 -> ASCII, Shift support,
+  master PIC me IRQ1 unmask
+- `tools/test_kbd.py`: QEMU monitor `sendkey` se test (h i space z i -> serial pe dikhte hain)
+- fix: `sys_exit` path me `sti` (warna IF=0 reh jata tha, keyboard IRQ fire nahi hota)
+- baki K6: framebuffer (VBE/GOP), PS/2 mouse, virtio-blk/AHCI + FAT32
+
+## K5 DONE — ring 3 + int 0x80 syscalls
 
 - `src/usermode.rs`: naya GDT (null, kcode 0x08, kdata 0x10, udata 0x18, ucode 0x20, TSS 0x28),
   TSS + `ltr`, page tables pe USER bit (PML4/PDPT/PD), IDT gate 0x80 (DPL3, attr 0xEE)

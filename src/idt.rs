@@ -227,6 +227,11 @@ pub extern "C" fn isr_dispatch(regs: *mut u64) {
             crate::sched::on_tick(TICKS);
             return;
         }
+        if vector == 33 {
+            crate::kbd::on_irq();
+            outb(0x20, 0x20);
+            return;
+        }
         if vector == 0x80 {
             crate::usermode::syscall_dispatch(regs);
             return;
