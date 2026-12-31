@@ -131,7 +131,7 @@ GDT (stage2): null, 0x08 = 64-bit code `0x00AF9A000000FFFF`, 0x10 = data `0x00CF
 - Syscall = `int 0x80`, arguments in rdi/rsi/rdx/r10, return in rax.
 - **`valid_user_ptr(p, len)`** — `0x400000 ≤ p < 0x80000000`, `len ≤ 64 KiB`,
   overflow-safe (`checked_add`) — applied to write/read/open.
-- Unknown syscall (or `rax == 0` / `> 15`) → `-1` (ENOSYS) + serial log.
+- Unknown syscall (or `rax == 0` / `> 17`) → `-1` (ENOSYS) + serial log.
 - fd table: 8 slots `Fd { used, buf, size, pos }`; `sys_open` reads the whole file into a
   `kmalloc(4096)` buffer.
 
@@ -153,6 +153,8 @@ GDT (stage2): null, 0x08 = 64-bit code `0x00AF9A000000FFFF`, 0x10 = data `0x00CF
 | 13 | `reboot` | — | — (kbd 0x64 = 0xFE) |
 | 14 | `gettid` | — | current thread id |
 | 15 | `sleep` | ticks | — |
+| 16 | `close` | fd | 0 or -1 |
+| 17 | `rtc` | — | seconds since midnight (CMOS, BCD decoded) |
 
 ---
 
