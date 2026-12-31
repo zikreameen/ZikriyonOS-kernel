@@ -223,6 +223,13 @@ pub extern "C" fn isr_dispatch(regs: *mut u64) {
                 serial_hex(*pdv.add(489));
                 serial_write("\r\n");
             }
+            // user-mode fault (CS.RPL == 3) -> sirf wo thread band, kernel zinda rahe
+            let cs = *regs.add(18);
+            if cs & 3 == 3 {
+                serial_write("user fault -> thread killed, kernel alive\r\n");
+                core::arch::asm!("sti");
+                loop { core::arch::asm!("hlt") }
+            }
             serial_write("Zikriyon Kernel PANIC\r\n");
             crate::fb_panic();
             loop { core::arch::asm!("hlt") }
