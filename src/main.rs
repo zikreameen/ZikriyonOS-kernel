@@ -412,11 +412,18 @@ unsafe fn fb_gfx_test() {
     serial_write("vbe: fb addr=");
     serial_hex(addr);
     serial_write("\r\n");
-    if addr == 0 {
+    // framebuffer draw abhi disabled (boot hang hota hai) — sirf addr print
+    if true {
         return;
     }
     // framebuffer ko page tables me map karo (PDPT[3] -> naya PD, 2 MiB pages)
     let pd = alloc_page();
+    // naya PD page zero karo (warna garbage entries -> random mappings)
+    let mut z = 0usize;
+    while z < 512 {
+        *((pd as *mut u64).add(z)) = 0;
+        z += 1;
+    }
     let pml4 = 0x1000 as *mut u64;
     let pdpt = 0x2000 as *mut u64;
     let pml4i = (addr >> 39) & 0x1FF;

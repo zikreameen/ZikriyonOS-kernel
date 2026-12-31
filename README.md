@@ -2,7 +2,13 @@
 
 ZikriyonOS ka apna kernel — **100% scratch**, koi Linux code nahi. Rust `no_std`.
 
-## Status: K7 — VBE graphics (WIP)
+## Status: K7 — VBE graphics (WIP, draw disabled)
+
+**Hang finding**: framebuffer (0xFD000000) me likhne se boot hang hota hai (page-table
+mapping + draw loop); mapping/draw disabled karke boot theek hai. Next: mapping debug
+(PDPT index, PD entries, CR3 reload, PD page zero) — ya framebuffer ko baad ke liye chhod do.
+
+### VBE graphics
 
 - stage2: VBE 4F01/4F02 -> 4F success, res 1024x768, **fb addr 0xFD000000** (0x4FF8)
 - kernel: framebuffer PDPT[3] -> naya PD, 2 MiB pages (0x83) map kiye, gradient draw kiya
