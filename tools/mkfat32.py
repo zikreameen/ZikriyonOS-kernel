@@ -70,6 +70,20 @@ if hb:
         off = (RESERVED + f * FAT_SIZE) * SEC
         fat_set(off, 4, 0x0FFFFFFF)
     img[cluster_off(4):cluster_off(4)+len(hb)] = hb
+try:
+    ef = open('build/hello.elf', 'rb').read()
+except FileNotFoundError:
+    ef = b''
+if ef:
+    start = 16
+    ncl = (len(ef) + SEC - 1) // SEC
+    img[root+96:root+128] = dirent('HELLO', 'ELF', start, len(ef))
+    for f in range(NUM_FATS):
+        off = (RESERVED + f * FAT_SIZE) * SEC
+        for i in range(ncl):
+            fat_set(off, start + i, 0x0FFFFFFF if i == ncl - 1 else start + i + 1)
+    for i in range(ncl):
+        img[cluster_off(start + i):cluster_off(start + i) + SEC] = ef[i*SEC:(i+1)*SEC].ljust(SEC, b'\x00')
 if len(img) % SEC: img += b'\x00' * (SEC - len(img) % SEC)
 open('build/fat32.img', 'wb').write(img)
 print('fat32.img written:', len(img), 'bytes, data_start sector', DATA_START)

@@ -13,6 +13,8 @@ mod fb;
 mod mouse;
 mod ata;
 mod fat32;
+mod elfload;
+static mut ELF_ENTRY: u64 = 0;
 
 const COM1: u16 = 0x3F8;
 
@@ -358,11 +360,15 @@ pub extern "C" fn kmain() -> ! {
                     serial_hex(f.root_cluster as u64);
                     serial_write("\r\n");
                     let n = fat32::list_root(&f, sec);
-                    let dst = 0x400000 as *mut u8;
-                    let sz = fat32::read_file(&f, sec, "HELLO.BIN", dst);
-                    serial_write("K7: loaded HELLO.BIN size=");
-                    serial_hex(sz as u64);
+                    let eb = kmalloc(16384, 16) as *mut u8;
+                    let esz = fat32::read_file_chain(&f, sec, "HELLO.ELF", eb, 16384);
+                    serial_write("K7: HELLO.ELF size=");
+                    serial_hex(esz as u64);
+                    let ep = elfload::load(eb, esz as usize);
+                    serial_write(" entry=");
+                    serial_hex(ep);
                     serial_write("\r\n");
+                    ELF_ENTRY = ep;
                     serial_write("K6: root entries=");
                     serial_hex(n as u64);
                     serial_write("\r\n");
@@ -379,11 +385,45 @@ pub extern "C" fn kmain() -> ! {
         // ---- K5: ring 3 + int 0x80 ----
         usermode::init();
         serial_write("K5: GDT+TSS+user segs, entering ring 3\r\n");
-        usermode::enter_user_at(0x400000);
+        usermode::enter_user_at(if ELF_ENTRY != 0 { ELF_ENTRY } else { 0x400000 });
     }
     loop {
         unsafe { core::arch::asm!("hlt") }
     }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn memset(dst: *mut u8, c: i32, n: usize) -> *mut u8 {
+    let mut i = 0usize;
+    while i < n {
+        *dst.add(i) = c as u8;
+        i += 1;
+    }
+    dst
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn memcpy(dst: *mut u8, src: *const u8, n: usize) -> *mut u8 {
+    let mut i = 0usize;
+    while i < n {
+        *dst.add(i) = *src.add(i);
+        i += 1;
+    }
+    dst
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn memcmp(a: *const u8, b: *const u8, n: usize) -> i32 {
+    let mut i = 0usize;
+    while i < n {
+        let x = *a.add(i);
+        let y = *b.add(i);
+        if x != y {
+            return if x < y { -1 } else { 1 };
+        }
+        i += 1;
+    }
+    0
 }
 
 #[no_mangle]

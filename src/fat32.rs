@@ -150,3 +150,52 @@ pub unsafe fn read_file(f: &Fat, sec: *mut u8, name: &str, dest: *mut u8) -> u32
     }
     0
 }
+
+/// FAT me cluster ka next entry (chain follow karne ke liye).
+pub unsafe fn fat_next(f: &Fat, cluster: u32, sec: *mut u8) -> u32 {
+    let fat_sec = f.fat_start + (cluster * 4) / 512;
+    let off = ((cluster * 4) % 512) as usize;
+    if !ata::read_sector48(fat_sec as u64, sec) {
+        return 0;
+    }
+    let v = rd32(sec, off) & 0x0FFF_FFFF;
+    if v >= 0x0FFF_FFF8 { 0 } else { v }
+}
+
+/// Multi-cluster file read (cluster chain follow) into dest; returns size.
+pub unsafe fn read_file_chain(f: &Fat, sec: *mut u8, name: &str, dest: *mut u8, max: usize) -> u32 {
+    if !ata::read_sector48(cluster_sector(f, f.root_cluster) as u64, sec) {
+        return 0;
+    }
+    let mut i = 0usize;
+    while i < 16 {
+        let e = sec.add(i * 32);
+        if *e == 0 { break; }
+        if *e == 0xE5 { i += 1; continue; }
+        let mut nb = [0u8; 13];
+        let mut k = 0usize;
+        let mut j = 0usize;
+        while j < 8 { let c = *e.add(j); if c != b' ' && c != 0 { nb[k] = c; k += 1; } j += 1; }
+        nb[k] = b'.'; k += 1;
+        let mut j = 0usize;
+        while j < 3 { let c = *e.add(8 + j); if c == b' ' || c == 0 { break; } nb[k] = c; k += 1; j += 1; }
+        if core::str::from_utf8_unchecked(&nb[..k]) == name {
+            let mut cl = (rd16(e, 20) as u32) << 16 | rd16(e, 26) as u32;
+            let size = rd32(e, 28) as usize;
+            let mut written = 0usize;
+            while cl >= 2 && written < size && written < max {
+                if !ata::read_sector48(cluster_sector(f, cl) as u64, sec) { break; }
+                let mut n = 0usize;
+                while n < 512 && written < size && written < max {
+                    *dest.add(written) = *sec.add(n);
+                    written += 1;
+                    n += 1;
+                }
+                cl = fat_next(f, cl, sec);
+            }
+            return written as u32;
+        }
+        i += 1;
+    }
+    0
+}
