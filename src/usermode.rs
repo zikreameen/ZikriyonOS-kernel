@@ -212,6 +212,10 @@ pub extern "C" fn syscall_dispatch(regs: *mut u64) {
             // sys_kbd_read() -> next char (0 = none)
             *regs.add(14) = crate::kbd::pop() as u64;
             return;
+        } else if rax == 9 {
+            // sys_getticks() -> timer ticks (100 Hz)
+            *regs.add(14) = crate::idt::ticks();
+            return;
         } else if rax == 8 {
             // sys_poweroff()
             crate::power_off();
