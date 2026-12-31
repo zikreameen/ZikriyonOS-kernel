@@ -2,7 +2,14 @@
 
 ZikriyonOS ka apna kernel — **100% scratch**, koi Linux code nahi. Rust `no_std`.
 
-## Status: K7 — sys_read works (FAT32 file -> user buffer)
+## Status: K7 — fd table: sys_open + sys_read(fd)
+
+- syscall 4 = `sys_open(name) -> fd` (file ka pura content kernel buffer me, fd table 8 slots)
+- syscall 5 = `sys_read(fd, buf, len) -> bytes` (fd ke offset se copy, offset advance)
+- syscall 3 = `sys_read(name, ...)` (purana direct path bhi hai)
+- user program: open -> read -> write -> exit  (`userland: HELLO.TXT = hello zikriyon`)
+
+### sys_read works (FAT32 file -> user buffer)
 
 - `sys_read(name_ptr, name_len, buf, max)` (rax=3) -> FAT32 se file padh ke user buffer me
 - bug jo mila: syscall handler me ATA channel **slave** select nahi tha -> wrong disk se read

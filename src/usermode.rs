@@ -139,6 +139,54 @@ pub unsafe fn enter_user() -> ! {
     );
 }
 
+#[repr(C)]
+struct Fd {
+    used: bool,
+    buf: *mut u8,
+    size: u32,
+    pos: u32,
+}
+static mut FDS: [Fd; 8] = [
+    Fd { used: false, buf: core::ptr::null_mut(), size: 0, pos: 0 },
+    Fd { used: false, buf: core::ptr::null_mut(), size: 0, pos: 0 },
+    Fd { used: false, buf: core::ptr::null_mut(), size: 0, pos: 0 },
+    Fd { used: false, buf: core::ptr::null_mut(), size: 0, pos: 0 },
+    Fd { used: false, buf: core::ptr::null_mut(), size: 0, pos: 0 },
+    Fd { used: false, buf: core::ptr::null_mut(), size: 0, pos: 0 },
+    Fd { used: false, buf: core::ptr::null_mut(), size: 0, pos: 0 },
+    Fd { used: false, buf: core::ptr::null_mut(), size: 0, pos: 0 },
+];
+
+unsafe fn do_open(name: &str) -> u64 {
+    let mut i = 0usize;
+    while i < 8 {
+        if !FDS[i].used {
+            let kb = crate::kmalloc(4096, 16) as *mut u8;
+            if kb.is_null() {
+                return u64::MAX;
+            }
+            crate::ata::set_channel(0x1F0, true);
+            let fp = core::ptr::addr_of!(crate::fat32::FAT_INFO);
+            let mut n = 0u32;
+            if let Some(f) = &*fp {
+                let sec = core::ptr::addr_of_mut!(crate::fat32::FAT_SEC) as *mut u8;
+                n = crate::fat32::read_file_chain(f, sec, name, kb, 4096);
+            }
+            crate::ata::set_channel(0x1F0, false);
+            if n == 0 {
+                return u64::MAX;
+            }
+            FDS[i].used = true;
+            FDS[i].buf = kb;
+            FDS[i].size = n;
+            FDS[i].pos = 0;
+            return i as u64;
+        }
+        i += 1;
+    }
+    u64::MAX
+}
+
 #[no_mangle]
 pub extern "C" fn syscall_dispatch(regs: *mut u64) {
     unsafe {
@@ -152,6 +200,37 @@ pub extern "C" fn syscall_dispatch(regs: *mut u64) {
                 crate::serial_putc(*p.add(i));
                 i += 1;
             }
+        } else if rax == 4 {
+            // sys_open(name_ptr, name_len) -> fd
+            let np = *regs.add(9) as *const u8;
+            let nl = *regs.add(10) as usize;
+            let mut nm = [0u8; 16];
+            let mut i = 0usize;
+            while i < nl && i < 15 {
+                nm[i] = *np.add(i);
+                i += 1;
+            }
+            let fd = do_open(core::str::from_utf8_unchecked(&nm[..i]));
+            *regs.add(14) = fd;
+            return;
+        } else if rax == 5 {
+            // sys_read(fd, buf, len) -> bytes
+            let fd = *regs.add(9) as usize;
+            let bp = *regs.add(10) as *mut u8;
+            let len = *regs.add(11) as u32;
+            let mut n = 0u64;
+            if fd < 8 && FDS[fd].used {
+                let f = &mut FDS[fd];
+                let mut k = 0u32;
+                while k < len && f.pos < f.size {
+                    *bp.add(k as usize) = *f.buf.add(f.pos as usize);
+                    f.pos += 1;
+                    k += 1;
+                }
+                n = k as u64;
+            }
+            *regs.add(14) = n;
+            return;
         } else if rax == 3 {
             // sys_read(name_ptr, name_len, buf, max) -> bytes
             let np = *regs.add(9) as *const u8;
