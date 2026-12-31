@@ -84,10 +84,11 @@ pub unsafe fn init() {
     // PML4 + PDPT entries bhi user-accessible hone chahiye
     *(0x1000 as *mut u64) |= 0x4;
     *(0x2000 as *mut u64) |= 0x4;
+    // sirf user region (0x400000..0x800000) ko USER-accessible karo — kernel memory nahi
     let pd = 0x3000 as *mut u64;
-    let mut i = 0usize;
-    while i < 512 {
-        *pd.add(i) |= 0x4; // PTE.USER
+    let mut i = 2usize;
+    while i < 4 {
+        *pd.add(i) |= 0x4; // USER (PD index 2..3 = 0x400000..0x7FFFFF)
         i += 1;
     }
     // IDT 0x80 -> syscall_stub, DPL3 interrupt gate
@@ -97,8 +98,8 @@ pub unsafe fn init() {
 pub unsafe fn enter_user_at(entry: u64) -> ! {
     let kstack = crate::alloc_page() + 4096;
     TSS.rsp0 = kstack;
-    let ustack = crate::alloc_page();
-    let usp = ustack + 4096;
+    // user stack user region ke andar (0x600000..0x7FFFFF)
+    let usp = 0x7FF000u64;
     core::arch::asm!(
         "push {ss}",
         "push {sp}",
@@ -119,8 +120,8 @@ pub unsafe fn enter_user() -> ! {
     // TSS.rsp0: ring 3 -> ring 0 switch pe CPU yahi stack use karta hai
     let kstack = crate::alloc_page() + 4096;
     TSS.rsp0 = kstack;
-    let ustack = crate::alloc_page();
-    let usp = ustack + 4096;
+    // user stack user region ke andar (0x600000..0x7FFFFF)
+    let usp = 0x7FF000u64;
     let entry = user_entry as u64;
     let rflags: u64 = 0x202;
     core::arch::asm!(
