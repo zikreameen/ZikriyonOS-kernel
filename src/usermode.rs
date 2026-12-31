@@ -256,6 +256,10 @@ pub extern "C" fn syscall_dispatch(regs: *mut u64) {
         } else if rax == 7 {
             // sys_brk(inc) -> new heap pointer (user heap 0x600000+)
             let inc = *regs.add(9);
+            if inc > 0x10000 || USER_BRK + inc > 0x7F0000 {
+                *regs.add(14) = 0; // user heap user region se bahar nahi jayega
+                return;
+            }
             let old = USER_BRK;
             USER_BRK += inc;
             *regs.add(14) = old;
