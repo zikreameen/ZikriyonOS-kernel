@@ -90,3 +90,42 @@ pub unsafe fn identify(buf: *mut u8) -> bool {
     }
     true
 }
+
+/// LBA48 read (command 0x24) — kuch devices LBA28 pe ERR dete hain.
+pub unsafe fn read_sector48(lba: u64, buf: *mut u8) -> bool {
+    let base = BASE;
+    let sel: u8 = if SLAVE { 0xB0 } else { 0xE0 };
+    outb(base + 6, sel | 0x40);
+    let mut d = 0usize;
+    while d < 4 { let _ = inb(base + 7); d += 1; }
+    let mut w = 0u32;
+    while w < 1000000 && (inb(base + 7) & 0x80) != 0 { w += 1; }
+    // high bytes
+    outb(base + 2, 0);
+    outb(base + 3, ((lba >> 24) & 0xFF) as u8);
+    outb(base + 4, ((lba >> 32) & 0xFF) as u8);
+    outb(base + 5, ((lba >> 40) & 0xFF) as u8);
+    // low bytes
+    outb(base + 2, 1);
+    outb(base + 3, (lba & 0xFF) as u8);
+    outb(base + 4, ((lba >> 8) & 0xFF) as u8);
+    outb(base + 5, ((lba >> 16) & 0xFF) as u8);
+    outb(base + 7, 0x24);
+    let mut t = 0u32;
+    while t < 1000000 && (inb(base + 7) & 0x80) != 0 { t += 1; }
+    let mut k = 0u32;
+    while k < 1000000 {
+        let st = inb(base + 7);
+        if st & 0x08 != 0 { break; }
+        if st & 0x01 != 0 { LAST_ST = st; return false; }
+        k += 1;
+    }
+    let mut i = 0usize;
+    while i < 256 {
+        let wv = inw(base + 0);
+        *buf.add(i * 2) = (wv & 0xFF) as u8;
+        *buf.add(i * 2 + 1) = (wv >> 8) as u8;
+        i += 1;
+    }
+    true
+}

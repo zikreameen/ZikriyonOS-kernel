@@ -10,10 +10,10 @@ ZikriyonOS ka apna kernel — **100% scratch**, koi Linux code nahi. Rust `no_st
   listing (8.3 names, cluster, size) — `tools/mkfat32.py` se FAT32 image banti hai
   (HELLO.TXT = "hello zikriyon")
 - `ata::set_channel(base, slave)`: primary 0x1F0 / secondary 0x170, master/slave + 400ns delay
-- **Debug findings**: ide0-hd1 (primary slave) attached hai (QEMU `info block`), status 0x50,
-  IDENTIFY (0xEC) chal jata hai (model "QEMU HARDDISK"), par READ (0x20) pe ERR (status 0x41).
-  retries (3) + BSY wait + 400ns delay + 512-byte image padding -> still ERR.
-  **Open**: slave read ERR ka reason (next: LBA48 / SET FEATURES / drive reset sequence).
+- **Fix**: slave pe LBA28 (0x20) ERR deta tha -> **LBA48 (0x24)** read kaam kiya
+  (`ata::read_sector48`), FAT32 mount + root listing:
+  `ZIKRIYON.OS (volume label)`, `HELLO.TXT (cluster 0x3, 0xD bytes)`, `root entries=0x2`
+- cluster = (rd16(e,20)<<16) | rd16(e,26) (high/low word) fix
 
 ### keyboard + VGA console + mouse
 

@@ -23,7 +23,7 @@ fn rd32(b: *const u8, o: usize) -> u32 {
 }
 
 pub unsafe fn mount(sec: *mut u8) -> Option<Fat> {
-    if !ata::read_sector(0, sec) {
+    if !ata::read_sector48(0, sec) {
         return None;
     }
     let bps = rd16(sec, 0x0B) as u32;
@@ -51,7 +51,7 @@ pub unsafe fn cluster_sector(f: &Fat, cluster: u32) -> u32 {
 /// List root directory: prints 8.3 names (first 16 entries).
 pub unsafe fn list_root(f: &Fat, sec: *mut u8) -> u32 {
     let mut count = 0u32;
-    if !ata::read_sector(cluster_sector(f, f.root_cluster), sec) {
+    if !ata::read_sector48(cluster_sector(f, f.root_cluster) as u64, sec) {
         return 0;
     }
     let mut i = 0usize;
@@ -105,7 +105,8 @@ pub unsafe fn list_root(f: &Fat, sec: *mut u8) -> u32 {
         }
         serial_write(core::str::from_utf8_unchecked(&nb[..k]));
         serial_write(" (cluster ");
-        crate::serial_hex(rd32(e, 26) as u64);
+        let cl = (rd16(e, 20) as u32) << 16 | rd16(e, 26) as u32;
+        crate::serial_hex(cl as u64);
         serial_write(", ");
         crate::serial_hex(rd32(e, 28) as u64);
         serial_write(" bytes)\r\n");

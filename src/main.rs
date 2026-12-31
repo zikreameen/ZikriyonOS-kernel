@@ -321,6 +321,10 @@ pub extern "C" fn kmain() -> ! {
                 tries += 1;
             }
             if !ok {
+                serial_write("K6: LBA28 read fail, LBA48 try\r\n");
+                ok = ata::read_sector48(0, sec);
+            }
+            if !ok {
                 ata::set_channel(0x170, false);
                 serial_write(" st(170,mas)=");
                 serial_hex(ata::status() as u64);
