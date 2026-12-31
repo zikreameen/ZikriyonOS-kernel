@@ -10,7 +10,9 @@ p = subprocess.Popen(['qemu-system-x86_64', '-drive', f'file={img},format=raw,if
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 time.sleep(4)
 s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM); s.connect(mon); time.sleep(0.4)
-s.sendall(f'screendump {ppm}\n'.encode()); time.sleep(1.5)
+s.sendall(f'screendump {ppm}\n'.encode()); time.sleep(1.0)
+s.sendall(b'xp /8xb 0xFD000000\n'); time.sleep(1.0)
+print('mon:', s.recv(4096).decode('utf-8','replace')[-200:])
 p.terminate()
 data = open(ppm, 'rb').read()
 # P6 header -> find pixel data
