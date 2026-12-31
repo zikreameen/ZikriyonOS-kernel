@@ -23,22 +23,7 @@ fn run_line() {
         wr(&line[5.min(line.len())..]);
         wr(b"\n");
     } else if line == b"help" {
-        wr(b"zik-sh: echo <text>, help, ticks, poweroff, clear\n");
-    } else if line == b"ticks" {
-        let t: u64;
-        unsafe { core::arch::asm!("int 0x80", in("rax") 9u64, lateout("rax") t) }
-        let mut b = [0u8; 20];
-        let mut n = t;
-        let mut i = 0usize;
-        if n == 0 { b[0] = b'0'; i = 1; }
-        while n > 0 { b[i] = b'0' + (n % 10) as u8; n /= 10; i += 1; }
-        wr(b"ticks: ");
-        let mut k = i;
-        while k > 0 { k -= 1; wr(&[b[k]]); }
-        wr(b"\n");
-    } else if line == b"poweroff" {
-        wr(b"powering off...\n");
-        unsafe { core::arch::asm!("int 0x80", in("rax") 8u64) }
+        wr(b"zik-sh: echo <text>, help, clear\n");
     } else if line == b"clear" {
         wr(b"\x1b[2J\x1b[H");
     } else {

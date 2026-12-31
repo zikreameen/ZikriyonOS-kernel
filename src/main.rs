@@ -78,7 +78,7 @@ pub fn serial_write(s: &str) {
         unsafe {
             serial_putc(b);
             crate::fb::putc(b);
-            fb_putc(b);
+            // fb_putc(b) — fb console abhi disabled (fb_text_fb #PF deta hai)
         }
     }
 }
