@@ -212,6 +212,9 @@ pub extern "C" fn syscall_dispatch(regs: *mut u64) {
             // sys_kbd_read() -> next char (0 = none)
             *regs.add(14) = crate::kbd::pop() as u64;
             return;
+        } else if rax == 8 {
+            // sys_poweroff()
+            crate::power_off();
         } else if rax == 7 {
             // sys_brk(inc) -> new heap pointer (user heap 0x600000+)
             let inc = *regs.add(9);
@@ -284,7 +287,7 @@ pub extern "C" fn syscall_dispatch(regs: *mut u64) {
             return;
         } else if rax == 2 {
             serial_write("\r\nK5: sys_exit from ring 3 ok\r\n");
-            core::arch::asm!("sti"); // keyboard/timer IRQs chalu rahein
+            core::arch::asm!("sti");
             loop { core::arch::asm!("hlt") }
         } else {
             // unknown syscall -> -1 (ENOSYS), userland ko safe error
