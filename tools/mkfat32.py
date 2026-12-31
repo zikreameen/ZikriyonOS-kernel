@@ -60,5 +60,6 @@ root = cluster_off(2)
 img[root:root+32] = dirent('ZIKRIYON', 'OS', 0, 0, 0x08)   # volume label
 img[root+32:root+64] = dirent('HELLO', 'TXT', 3, 13)
 img[cluster_off(3):cluster_off(3)+13] = b'hello zikriyon'
+if len(img) % SEC: img += b'\x00' * (SEC - len(img) % SEC)
 open('build/fat32.img', 'wb').write(img)
 print('fat32.img written:', len(img), 'bytes, data_start sector', DATA_START)

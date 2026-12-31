@@ -10,8 +10,10 @@ ZikriyonOS ka apna kernel — **100% scratch**, koi Linux code nahi. Rust `no_st
   listing (8.3 names, cluster, size) — `tools/mkfat32.py` se FAT32 image banti hai
   (HELLO.TXT = "hello zikriyon")
 - `ata::set_channel(base, slave)`: primary 0x1F0 / secondary 0x170, master/slave + 400ns delay
-- **Open**: secondary disk (QEMU `-drive if=ide,index=1`) detect nahi ho raha ->
-  "no FAT disk" -> mount FAIL. Next: ATA slave/secondary detect debug (IDENTIFY, status).
+- **Debug findings**: ide0-hd1 (primary slave) attached hai (QEMU `info block`), status 0x50,
+  IDENTIFY (0xEC) chal jata hai (model "QEMU HARDDISK"), par READ (0x20) pe ERR (status 0x41).
+  retries (3) + BSY wait + 400ns delay + 512-byte image padding -> still ERR.
+  **Open**: slave read ERR ka reason (next: LBA48 / SET FEATURES / drive reset sequence).
 
 ### keyboard + VGA console + mouse
 

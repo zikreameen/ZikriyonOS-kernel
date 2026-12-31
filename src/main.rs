@@ -314,7 +314,12 @@ pub extern "C" fn kmain() -> ! {
             ata::set_channel(0x1F0, true);
             serial_write("ata st(1F0,slave)=");
             serial_hex(ata::status() as u64);
-            let mut ok = ata::read_sector(0, sec);
+            let mut ok = false;
+            let mut tries = 0usize;
+            while tries < 3 && !ok {
+                ok = ata::read_sector(0, sec);
+                tries += 1;
+            }
             if !ok {
                 ata::set_channel(0x170, false);
                 serial_write(" st(170,mas)=");
@@ -323,6 +328,26 @@ pub extern "C" fn kmain() -> ! {
             }
             serial_write("\r\n");
             serial_write(if ok { "K6: FAT disk found\r\n" } else { "K6: no FAT disk\r\n" });
+            if !ok {
+                // IDENTIFY (0xEC) se slave se baat karo
+                let idb = kmalloc(512, 16) as *mut u8;
+                ata::set_channel(0x1F0, true);
+                if ata::identify(idb) {
+                    serial_write("K6: IDENTIFY ok, model=");
+                    let mut mi = 0usize;
+                    while mi < 20 {
+                        let c = *idb.add(54 + mi * 2);
+                        if c == 0 { break; }
+                        serial_putc(c);
+                        mi += 1;
+                    }
+                    serial_write("\r\n");
+                } else {
+                    serial_write("K6: IDENTIFY fail st=");
+                    serial_hex(ata::LAST_ST as u64);
+                    serial_write("\r\n");
+                }
+            }
             match fat32::mount(sec) {
                 Some(f) => {
                     serial_write("K6: FAT32 mounted, root cluster=");
