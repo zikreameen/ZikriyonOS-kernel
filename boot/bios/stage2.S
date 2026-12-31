@@ -21,6 +21,19 @@ _start:
     mov dx, 0x3F8
     mov al, 'A'
     out dx, al
+    # VBE: mode 0x118 (1024x768x32), mode info -> 0x5200, framebuffer addr -> 0x4FF8
+    mov dword ptr [0x4FF8], 0
+    mov ax, 0x4F01
+    mov cx, 0x118
+    mov di, 0x5200
+    mov es, word ptr 0x0000
+    int 0x10
+    mov ax, 0x4F02
+    mov bx, 0x4118
+    int 0x10
+    mov eax, dword ptr [0x5228]     # PhysBasePtr
+    mov dword ptr [0x4FF8], eax
+
     # E820 memory map -> entries at 0x5000 (24 bytes each), count at 0x4FFC
     mov dword ptr [0x4FFC], 0
     mov di, 0x5000

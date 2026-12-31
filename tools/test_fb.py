@@ -20,4 +20,13 @@ for _ in range(3):
 px = data[idx:]
 nonbg = sum(1 for i in range(0, len(px), 3) if px[i] > 100 or px[i+1] > 100)
 print('screendump bytes:', len(px), 'bright pixels:', nonbg)
+# check a pixel in the top band and body (1024x768 PPM)
+try:
+    w = int(data.split(b'\n')[1].split()[0])
+    def px_at(x, y):
+        o = (y * w + x) * 3
+        return px[o], px[o+1], px[o+2]
+    print('top band px:', px_at(500, 20), 'body px:', px_at(500, 300))
+except Exception as e:
+    print('px check err', e)
 print('FB OK' if nonbg > 200 else 'FB EMPTY')

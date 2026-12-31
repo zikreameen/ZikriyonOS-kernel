@@ -207,6 +207,7 @@ pub extern "C" fn kmain() -> ! {
     unsafe { serial_init() }
     unsafe { enable_sse() }   // SSE pehle: rustc ka vectorized loop (fb::clear) warna #UD deta hai
     unsafe { fb::clear() }
+    unsafe { fb_gfx_test() }
     serial_write("\r\n");
     serial_write("Zikriyon Kernel 0.2.0 - ZIKOS\r\n");
     serial_write("boot: BIOS | long mode | identity paging 1 GiB\r\n");
@@ -390,6 +391,25 @@ pub extern "C" fn kmain() -> ! {
     }
     loop {
         unsafe { core::arch::asm!("hlt") }
+    }
+}
+
+unsafe fn fb_gfx_test() {
+    let addr = *(0x4FF8 as *const u32) as u64;
+    if addr == 0 {
+        return;
+    }
+    // 1024x768x32: top band cobalt, rest sky blue
+    let p = addr as *mut u32;
+    let mut y = 0u32;
+    while y < 768 {
+        let mut x = 0u32;
+        while x < 1024 {
+            let c: u32 = if y < 40 { 0x00C06700 } else if y < 80 { 0x00F8E8DC } else { 0x00F5DDCB };
+            *p.add((y * 1024 + x) as usize) = c;
+            x += 1;
+        }
+        y += 1;
     }
 }
 
