@@ -585,7 +585,38 @@ pub unsafe fn acpi_pm1a() -> u16 {
 }
 
 /// ACPI/QEMU power off (PIIX4 0x604, Bochs 0xB004) + fallback keyboard reset.
+/// FADT reset register (ACPI 2.0+): GAS @116, ResetValue @128.
+pub unsafe fn acpi_reset() -> bool {
+    let rsdp = acpi_rsdp();
+    if rsdp == 0 {
+        return false;
+    }
+    let r = rsdp as *const u8;
+    let rsdt = *(r.add(16) as *const u32) as u64;
+    let t = rsdt as *const u8;
+    let len = *(t.add(4) as *const u32) as usize;
+    let mut i = 36usize;
+    while i + 4 <= len && i < 1024 {
+        let ent = *(t.add(i) as *const u32) as u64;
+        if ent != 0 {
+            let h = ent as *const u8;
+            if *h == b'F' && *h.add(1) == b'A' && *h.add(2) == b'C' && *h.add(3) == b'P' {
+                let addr = *(h.add(116 + 4) as *const u64);
+                let val = *h.add(128);
+                if addr != 0 && val != 0 {
+                    core::arch::asm!("out dx, al", in("dx") addr as u16, in("al") val, options(nomem, nostack));
+                    return true;
+                }
+                return false;
+            }
+        }
+        i += 4;
+    }
+    false
+}
+
 pub unsafe fn reboot() -> ! {
+    acpi_reset();
     core::arch::asm!("out dx, al", in("dx") 0x64u16, in("al") 0xFEu8, options(nomem, nostack));
     loop { core::arch::asm!("hlt") }
 }
