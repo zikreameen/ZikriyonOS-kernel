@@ -15,6 +15,7 @@ mod ata;
 mod fat32;
 mod elfload;
 mod pci;
+mod e1000;
 static mut ELF_ENTRY: u64 = 0;
 
 const COM1: u16 = 0x3F8;
@@ -356,6 +357,8 @@ pub extern "C" fn kmain() -> ! {
             let status = *mmio.add(0x0008 / 4);
             let ral = *mmio.add(0x5400 / 4);
             let rah = *mmio.add(0x5404 / 4);
+            e1000::init(mmio as *mut u32);
+            e1000::send_arp();
             serial_write("e1000 status=");
             serial_hex(status as u64);
             serial_write(" mac=");
