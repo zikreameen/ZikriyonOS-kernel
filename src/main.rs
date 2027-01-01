@@ -14,6 +14,7 @@ mod mouse;
 mod ata;
 mod fat32;
 mod elfload;
+mod pci;
 static mut ELF_ENTRY: u64 = 0;
 
 const COM1: u16 = 0x3F8;
@@ -334,6 +335,9 @@ pub extern "C" fn kmain() -> ! {
         serial_hex(acpi_rsdp());
         serial_write(" pm1a=");
         serial_hex(acpi_pm1a() as u64);
+        serial_write("\r\n");
+        serial_write("K8: pci devices=");
+        serial_hex(pci::enumerate() as u64);
         serial_write("\r\n");
         serial_write("K7: syscalls 1..=17, threads=");
         serial_hex(sched::thread_count());
