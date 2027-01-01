@@ -57,16 +57,15 @@ pub unsafe fn send_arp() -> u32 {
     while i < 6 { *f.add(32 + i) = 0; i += 1; }      // target MAC 0
     *f.add(38) = 10; *f.add(39) = 0; *f.add(40) = 2; *f.add(41) = 2; // target IP 10.0.2.2
 
-    // TX descriptor 0
-    let d = ring as *mut u64;
-    *d = buf;                 // buffer address
-    *d.add(1) = 42u64 | (1u64 << 24) | (3u64 << 24 + 8) | (1u64 << 27) | (1u64 << 32);
-    // legacy layout: addr(u64), length(u16), cso(u8), cmd(u8), status(u8)
+    // TX descriptor 0 (legacy 16-byte layout)
     let db = ring as *mut u8;
-    *db.add(8) = 42; *db.add(9) = 0;            // length low/high
-    *db.add(10) = 0;                             // cso
-    *db.add(11) = 0x0B;                          // EOP | IFCS | RS
-    *db.add(12) = 0;                             // status
+    *(db as *mut u64) = buf;                    // buffer address
+    *(db.add(8) as *mut u16) = 42;              // length
+    *db.add(10) = 0;                            // cso
+    *db.add(11) = 0x0B;                         // cmd: EOP | IFCS | RS
+    *db.add(12) = 0;                            // status (DD set by NIC)
+    *db.add(13) = 0;                            // css
+    *(db.add(14) as *mut u16) = 0;              // special
 
     wreg(0x3800, ring as u32); // TDBAL
     wreg(0x3804, 0);           // TDBAH
@@ -74,6 +73,13 @@ pub unsafe fn send_arp() -> u32 {
     wreg(0x3810, 0);           // TDH
     wreg(0x3818, 1);           // TDT
     wreg(0x0400, 0x4010A);     // TCTL: EN | PSP | CT=0x10 | COLD=0x40
+    serial_write("e1000 tctl=");
+    serial_hex(reg(0x0400) as u64);
+    serial_write(" tdbal=");
+    serial_hex(reg(0x3800) as u64);
+    serial_write(" tdt=");
+    serial_hex(reg(0x3818) as u64);
+    serial_write("\r\n");
     let mut t = 0u32;
     while t < 2000000 && reg(0x3810) == 0 { t += 1; }
     let head = reg(0x3810);
