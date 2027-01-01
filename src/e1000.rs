@@ -72,8 +72,12 @@ pub unsafe fn send_arp() -> u32 {
     wreg(0x3808, 128);         // TDLEN (8 descriptors)
     wreg(0x3810, 0);           // TDH
     wreg(0x3818, 1);           // TDT
+    wreg(0x0410, 0x0060200A);  // TIPG
     wreg(0x0400, 0x4010A);     // TCTL: EN | PSP | CT=0x10 | COLD=0x40
-    serial_write("e1000 tctl=");
+    wreg(0x3818, 1);           // TDT dobara (TCTL ke baad)
+    serial_write("e1000 status2=");
+    serial_hex(reg(0x0008) as u64);
+    serial_write(" tctl=");
     serial_hex(reg(0x0400) as u64);
     serial_write(" tdbal=");
     serial_hex(reg(0x3800) as u64);

@@ -357,6 +357,13 @@ pub extern "C" fn kmain() -> ! {
             let status = *mmio.add(0x0008 / 4);
             let ral = *mmio.add(0x5400 / 4);
             let rah = *mmio.add(0x5404 / 4);
+            // PCI command register: memory space + bus master enable (DMA ke liye zaroori)
+            let cmd = pci::read32(b, d, f, 0x04);
+            let newcmd = (cmd & 0xFFFF) | 0x6;
+            pci::write32(b, d, f, 0x04, (cmd & 0xFFFF_0000) | newcmd);
+            serial_write("pci cmd=");
+            serial_hex(pci::read32(b, d, f, 0x04) as u64);
+            serial_write("\r\n");
             e1000::init(mmio as *mut u32);
             e1000::send_arp();
             serial_write("e1000 status=");

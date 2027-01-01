@@ -10,6 +10,16 @@ unsafe fn inl(port: u16) -> u32 {
     v
 }
 
+pub unsafe fn write32(bus: u8, dev: u8, func: u8, off: u8, v: u32) {
+    let addr = 0x8000_0000u32
+        | ((bus as u32) << 16)
+        | ((dev as u32) << 11)
+        | ((func as u32) << 8)
+        | (off as u32 & 0xFC);
+    outl(0xCF8, addr);
+    outl(0xCFC, v);
+}
+
 pub unsafe fn read32(bus: u8, dev: u8, func: u8, off: u8) -> u32 {
     let addr = 0x8000_0000u32
         | ((bus as u32) << 16)
