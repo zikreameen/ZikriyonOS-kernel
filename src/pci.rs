@@ -53,3 +53,24 @@ pub unsafe fn enumerate() -> u32 {
     }
     found
 }
+
+/// Find device by vendor:device id; returns (bus, dev, func) or None.
+pub unsafe fn find(vendor: u16, device: u16) -> Option<(u8, u8, u8)> {
+    let mut bus = 0u8;
+    while bus < 5 {
+        let mut dev = 0u8;
+        while dev < 32 {
+            let mut func = 0u8;
+            while func < 8 {
+                let id = read32(bus, dev, func, 0);
+                if id != 0xFFFF_FFFF && (id & 0xFFFF) as u16 == vendor && (id >> 16) as u16 == device {
+                    return Some((bus, dev, func));
+                }
+                func += 1;
+            }
+            dev += 1;
+        }
+        bus += 1;
+    }
+    None
+}

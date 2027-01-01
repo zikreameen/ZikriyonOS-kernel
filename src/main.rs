@@ -336,6 +336,34 @@ pub extern "C" fn kmain() -> ! {
         serial_write(" pm1a=");
         serial_hex(acpi_pm1a() as u64);
         serial_write("\r\n");
+        if let Some((b, d, f)) = pci::find(0x8086, 0x100E) {
+            let bar0 = pci::read32(b, d, f, 0x10) & !0xF;
+            serial_write("e1000 at ");
+            serial_hex(b as u64);
+            serial_write(":");
+            serial_hex(d as u64);
+            serial_write(" bar0=");
+            serial_hex(bar0 as u64);
+            serial_write("\r\n");
+            // BAR0 ko map karo (fb PD me hi — same PDPT[3] region)
+            let pdi = ((bar0 >> 21) & 0x1FF) as usize;
+            let base = core::ptr::addr_of_mut!(FB_PD.0) as *mut u64;
+            *base.add(pdi) = (bar0 as u64 & !0x1FFFFF) | 0x9B | (1u64 << 63);
+            let cr3: u64;
+            core::arch::asm!("mov {}, cr3", out(reg) cr3);
+            core::arch::asm!("mov cr3, {}", in(reg) cr3);
+            let mmio = bar0 as *const u32;
+            let status = *mmio.add(0x0008 / 4);
+            let ral = *mmio.add(0x5400 / 4);
+            let rah = *mmio.add(0x5404 / 4);
+            serial_write("e1000 status=");
+            serial_hex(status as u64);
+            serial_write(" mac=");
+            serial_hex(rah as u64);
+            serial_write(":");
+            serial_hex(ral as u64);
+            serial_write("\r\n");
+        }
         serial_write("K8: pci devices=");
         serial_hex(pci::enumerate() as u64);
         serial_write("\r\n");
